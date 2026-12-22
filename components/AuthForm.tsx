@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { apiFetch, ApiError } from "@/lib/api";
 import { getDashboardPath, getSafeNextPath } from "@/lib/auth";
 import type { User } from "@/lib/types";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
@@ -23,6 +24,21 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     ? `/login${rawNext ? `?next=${encodeURIComponent(getSafeNextPath(rawNext))}` : ""}`
     : `/register${rawNext ? `?next=${encodeURIComponent(getSafeNextPath(rawNext))}` : ""}`;
 
+  const finishAuth = useCallback(
+    (user: User) => {
+      const target = rawNext
+        ? getSafeNextPath(rawNext, getDashboardPath(user.role))
+        : getDashboardPath(user.role);
+      router.push(target);
+      router.refresh();
+    },
+    [rawNext, router]
+  );
+
+  const handleGoogleError = useCallback((message: string) => {
+    setError(message);
+  }, []);
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
@@ -36,12 +52,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         body: JSON.stringify(payload),
       });
 
-      const target = rawNext
-        ? getSafeNextPath(rawNext, getDashboardPath(res.user.role))
-        : getDashboardPath(res.user.role);
-
-      router.push(target);
-      router.refresh();
+      finishAuth(res.user);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.details?.length) {
@@ -144,6 +155,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
               : "Sign in"}
         </button>
       </form>
+
+      <GoogleSignInButton
+        mode={mode}
+        onSuccess={finishAuth}
+        onError={handleGoogleError}
+      />
 
       <p className="mt-6 text-center text-sm text-[#8da397]">
         {isRegister ? "Already have an account? " : "New to BookMyTurf? "}
