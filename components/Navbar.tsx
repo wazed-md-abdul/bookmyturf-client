@@ -2,43 +2,32 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { getDashboardPath } from "@/lib/auth";
+import { queryKeys } from "@/lib/queryKeys";
 import type { User } from "@/lib/types";
 
 export function Navbar() {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [checked, setChecked] = useState(false);
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    let active = true;
-    apiFetch<{ user: User }>("/auth/me")
-      .then((res) => {
-        if (active) setUser(res.user);
-      })
-      .catch(() => {
-        if (active) setUser(null);
-      })
-      .finally(() => {
-        if (active) setChecked(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { data, isLoading } = useQuery({
+    queryKey: queryKeys.auth.me,
+    queryFn: () => apiFetch<{ user: User }>("/auth/me"),
+    retry: false,
+  });
 
-  async function handleLogout() {
-    try {
-      await apiFetch("/auth/logout", { method: "POST" });
-    } catch {
-      // Clear local state even if request fails
-    }
-    setUser(null);
-    router.push("/login");
-    router.refresh();
-  }
+  const user = data?.user ?? null;
+
+  const logoutMutation = useMutation({
+    mutationFn: () => apiFetch("/auth/logout", { method: "POST" }),
+    onSettled: () => {
+      queryClient.clear();
+      router.push("/login");
+      router.refresh();
+    },
+  });
 
   return (
     <header className="border-b border-[#1d2f27] bg-[#050b09]/95 backdrop-blur sticky top-0 z-30">
@@ -59,7 +48,7 @@ export function Navbar() {
             Turfs
           </Link>
 
-          {checked && user ? (
+          {!isLoading && user ? (
             <>
               <Link
                 href={getDashboardPath(user.role)}
@@ -69,13 +58,14 @@ export function Navbar() {
               </Link>
               <button
                 type="button"
-                onClick={handleLogout}
-                className="rounded-full border border-[#1d2f27] px-4 py-1.5 text-[#eef5ef] hover:border-[#c8ff4d] hover:text-[#c8ff4d] transition-colors cursor-pointer"
+                disabled={logoutMutation.isPending}
+                onClick={() => logoutMutation.mutate()}
+                className="rounded-full border border-[#1d2f27] px-4 py-1.5 text-[#eef5ef] hover:border-[#c8ff4d] hover:text-[#c8ff4d] transition-colors disabled:opacity-50 cursor-pointer"
               >
                 Sign out
               </button>
             </>
-          ) : checked ? (
+          ) : !isLoading ? (
             <>
               <Link
                 href="/register"

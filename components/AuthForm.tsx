@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { getDashboardPath, getSafeNextPath } from "@/lib/auth";
+import { queryKeys } from "@/lib/queryKeys";
 import type { User } from "@/lib/types";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const rawNext = searchParams.get("next");
 
@@ -17,7 +20,6 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const isRegister = mode === "register";
   const switchHref = isRegister
@@ -26,34 +28,32 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   const finishAuth = useCallback(
     (user: User) => {
+      queryClient.setQueryData(queryKeys.auth.me, { user });
       const target = rawNext
         ? getSafeNextPath(rawNext, getDashboardPath(user.role))
         : getDashboardPath(user.role);
       router.push(target);
       router.refresh();
     },
-    [rawNext, router]
+    [queryClient, rawNext, router]
   );
 
   const handleGoogleError = useCallback((message: string) => {
     setError(message);
   }, []);
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-
-    try {
+  const authMutation = useMutation({
+    mutationFn: (payload: { name?: string; email: string; password: string }) => {
       const endpoint = isRegister ? "/auth/register" : "/auth/login";
-      const payload = isRegister ? { name, email, password } : { email, password };
-      const res = await apiFetch<{ user: User }>(endpoint, {
+      return apiFetch<{ user: User }>(endpoint, {
         method: "POST",
         body: JSON.stringify(payload),
       });
-
+    },
+    onSuccess: (res) => {
       finishAuth(res.user);
-    } catch (err) {
+    },
+    onError: (err) => {
       if (err instanceof ApiError) {
         if (err.details?.length) {
           setError(err.details.map((d) => d.message).join(" · "));
@@ -63,9 +63,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       } else {
         setError("Something went wrong. Please try again.");
       }
-    } finally {
-      setSubmitting(false);
-    }
+    },
+  });
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    const payload = isRegister ? { name, email, password } : { email, password };
+    authMutation.mutate(payload);
   }
 
   return (
@@ -143,10 +148,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={authMutation.isPending}
           className="w-full rounded-full bg-[#c8ff4d] py-3 text-sm font-bold text-[#0a1400] hover:brightness-95 transition disabled:opacity-50 cursor-pointer"
         >
-          {submitting
+          {authMutation.isPending
             ? isRegister
               ? "Creating account..."
               : "Signing in..."

@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import type { User } from "@/lib/types";
 
 interface GoogleAccountsId {
@@ -45,9 +47,11 @@ function loadGoogleScript(): Promise<void> {
     );
     if (existing) {
       existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("Failed to load Google script.")), {
-        once: true,
-      });
+      existing.addEventListener(
+        "error",
+        () => reject(new Error("Failed to load Google script.")),
+        { once: true }
+      );
       return;
     }
 
@@ -71,36 +75,44 @@ export function GoogleSignInButton({
   onError: (message: string) => void;
 }) {
   const buttonRef = useRef<HTMLDivElement | null>(null);
-  const onSuccessRef = useRef(onSuccess);
-  const onErrorRef = useRef(onError);
-  const [clientId, setClientId] = useState<string | null>(
-    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || null
-  );
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    onSuccessRef.current = onSuccess;
-    onErrorRef.current = onError;
-  }, [onSuccess, onError]);
+  const envClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || null;
 
   // Fall back to the server's public /auth/config endpoint so GOOGLE_CLIENT_ID
   // only needs to live in server/.env.
+  const { data: config } = useQuery({
+    queryKey: queryKeys.auth.config,
+    queryFn: () => apiFetch<{ googleClientId: string | null }>("/auth/config"),
+    enabled: !envClientId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const clientId = envClientId ?? config?.googleClientId ?? null;
+
+  const googleMutation = useMutation({
+    mutationFn: (idToken: string) =>
+      apiFetch<{ user: User }>("/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ idToken }),
+      }),
+    onSuccess: (res) => {
+      onSuccess(res.user);
+    },
+    onError: (err) => {
+      onError(
+        err instanceof ApiError
+          ? err.message
+          : "Google sign-in failed. Please try again."
+      );
+    },
+  });
+
+  const mutateRef = useRef(googleMutation.mutate);
+  const onErrorRef = useRef(onError);
+
   useEffect(() => {
-    if (clientId) return;
-    let active = true;
-    apiFetch<{ googleClientId: string | null }>("/auth/config")
-      .then((res) => {
-        if (active && res.googleClientId) {
-          setClientId(res.googleClientId);
-        }
-      })
-      .catch(() => {
-        // Hide button silently if config cannot be fetched
-      });
-    return () => {
-      active = false;
-    };
-  }, [clientId]);
+    mutateRef.current = googleMutation.mutate;
+    onErrorRef.current = onError;
+  }, [googleMutation.mutate, onError]);
 
   useEffect(() => {
     if (!clientId || !buttonRef.current) return;
@@ -113,27 +125,12 @@ export function GoogleSignInButton({
 
         window.google.accounts.id.initialize({
           client_id: clientId,
-          callback: async (response) => {
+          callback: (response) => {
             if (!response.credential) {
               onErrorRef.current("Google did not return a valid sign-in token.");
               return;
             }
-            setBusy(true);
-            try {
-              const res = await apiFetch<{ user: User }>("/auth/google", {
-                method: "POST",
-                body: JSON.stringify({ idToken: response.credential }),
-              });
-              onSuccessRef.current(res.user);
-            } catch (err) {
-              onErrorRef.current(
-                err instanceof ApiError
-                  ? err.message
-                  : "Google sign-in failed. Please try again."
-              );
-            } finally {
-              setBusy(false);
-            }
+            mutateRef.current(response.credential);
           },
         });
 
@@ -148,7 +145,9 @@ export function GoogleSignInButton({
       })
       .catch(() => {
         if (!cancelled) {
-          onErrorRef.current("Could not load Google Sign-In. Check your internet connection.");
+          onErrorRef.current(
+            "Could not load Google Sign-In. Check your internet connection."
+          );
         }
       });
 
@@ -167,11 +166,15 @@ export function GoogleSignInButton({
         <div className="h-px flex-1 bg-[#1d2f27]" />
       </div>
 
-      <div className={`flex justify-center ${busy ? "opacity-50 pointer-events-none" : ""}`}>
+      <div
+        className={`flex justify-center ${
+          googleMutation.isPending ? "opacity-50 pointer-events-none" : ""
+        }`}
+      >
         <div ref={buttonRef} />
       </div>
 
-      {busy && (
+      {googleMutation.isPending && (
         <p className="mt-2 text-center text-xs text-[#8da397]">
           Signing in with Google...
         </p>

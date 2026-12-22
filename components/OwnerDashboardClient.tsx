@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney, getDashboardPath } from "@/lib/auth";
+import { queryKeys } from "@/lib/queryKeys";
 import type { Booking, OwnerStats, Turf, User } from "@/lib/types";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -20,60 +22,64 @@ const EMPTY_FORM = {
   image_url: "",
 };
 
+interface TurfPayload {
+  name: string;
+  area: string;
+  size: string;
+  price_per_hour: number;
+  open_hour: number;
+  close_hour: number;
+  description: string;
+  image_url: string | null;
+}
+
 export function OwnerDashboardClient() {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [stats, setStats] = useState<OwnerStats | null>(null);
-  const [turfs, setTurfs] = useState<Turf[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [statusFilter, setStatusFilter] = useState("");
+  const queryClient = useQueryClient();
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState("");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [savingTurf, setSavingTurf] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const me = await apiFetch<{ user: User }>("/auth/me");
-      setUser(me.user);
-      if (me.user.role !== "owner") {
-        setLoading(false);
-        return;
-      }
-
-      const [statsRes, turfsRes, bookingsRes] = await Promise.all([
-        apiFetch<{ stats: OwnerStats }>("/owner/stats"),
-        apiFetch<{ turfs: Turf[] }>("/owner/turfs"),
-        apiFetch<{ bookings: Booking[] }>(
-          `/owner/bookings${statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : ""}`
-        ),
-      ]);
-
-      setStats(statsRes.stats);
-      setTurfs(turfsRes.turfs);
-      setBookings(bookingsRes.bookings);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace("/login?next=/dashboard/owner");
-        return;
-      }
-      setError(err instanceof ApiError ? err.message : "Could not load owner dashboard.");
-    } finally {
-      setLoading(false);
-    }
-  }, [router, statusFilter]);
+  const meQuery = useQuery({
+    queryKey: queryKeys.auth.me,
+    queryFn: () => apiFetch<{ user: User }>("/auth/me"),
+    retry: false,
+  });
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      router.replace("/login?next=/dashboard/owner");
+    }
+  }, [meQuery.error, router]);
+
+  const user = meQuery.data?.user ?? null;
+  const isOwner = user?.role === "owner";
+
+  const statsQuery = useQuery({
+    queryKey: queryKeys.owner.stats,
+    queryFn: () => apiFetch<{ stats: OwnerStats }>("/owner/stats"),
+    enabled: isOwner,
+  });
+
+  const turfsQuery = useQuery({
+    queryKey: queryKeys.owner.turfs,
+    queryFn: () => apiFetch<{ turfs: Turf[] }>("/owner/turfs"),
+    enabled: isOwner,
+  });
+
+  const bookingsQuery = useQuery({
+    queryKey: queryKeys.owner.bookings(statusFilter),
+    queryFn: () =>
+      apiFetch<{ bookings: Booking[] }>(
+        `/owner/bookings${statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : ""}`
+      ),
+    enabled: isOwner,
+  });
 
   function startEdit(turf: Turf) {
     setEditingId(turf.id);
@@ -97,13 +103,76 @@ export function OwnerDashboardClient() {
     setForm(EMPTY_FORM);
   }
 
-  async function handleSaveTurf(e: FormEvent) {
-    e.preventDefault();
-    setSavingTurf(true);
-    setActionError(null);
-    setActionMessage(null);
+  const saveTurfMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: number | null; payload: TurfPayload }) =>
+      id
+        ? apiFetch(`/turfs/${id}`, { method: "PATCH", body: JSON.stringify(payload) })
+        : apiFetch("/turfs", { method: "POST", body: JSON.stringify(payload) }),
+    onMutate: () => {
+      setActionError(null);
+      setActionMessage(null);
+    },
+    onSuccess: (_res, vars) => {
+      setActionMessage(vars.id ? "Turf updated successfully." : "Turf created successfully.");
+      resetForm();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.owner.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.turfs.all });
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof ApiError
+          ? err.details?.map((d) => d.message).join(" · ") || err.message
+          : "Could not save turf."
+      );
+    },
+  });
 
-    const payload = {
+  const deleteTurfMutation = useMutation({
+    mutationFn: (id: number) => apiFetch(`/turfs/${id}`, { method: "DELETE" }),
+    onMutate: (id) => {
+      setActionError(null);
+      setActionMessage(null);
+      setBusyId(id);
+    },
+    onSuccess: () => {
+      setActionMessage("Turf deleted.");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.owner.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.turfs.all });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "Could not delete turf.");
+    },
+    onSettled: () => {
+      setBusyId(null);
+    },
+  });
+
+  const bookingStatusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: "Approved" | "Completed" }) =>
+      apiFetch(`/bookings/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      }),
+    onMutate: ({ id }) => {
+      setActionError(null);
+      setActionMessage(null);
+      setBusyId(id);
+    },
+    onSuccess: (_res, vars) => {
+      setActionMessage(`Booking #${vars.id} marked as ${vars.status}.`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.owner.all });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "Could not update booking.");
+    },
+    onSettled: () => {
+      setBusyId(null);
+    },
+  });
+
+  function handleSaveTurf(e: FormEvent) {
+    e.preventDefault();
+    const payload: TurfPayload = {
       name: form.name,
       area: form.area,
       size: form.size,
@@ -113,71 +182,26 @@ export function OwnerDashboardClient() {
       description: form.description,
       image_url: form.image_url.trim() === "" ? null : form.image_url.trim(),
     };
-
-    try {
-      if (editingId) {
-        await apiFetch(`/turfs/${editingId}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        });
-        setActionMessage("Turf updated successfully.");
-      } else {
-        await apiFetch("/turfs", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
-        setActionMessage("Turf created successfully.");
-      }
-      resetForm();
-      await loadData();
-    } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.details?.map((d) => d.message).join(" · ") || err.message
-          : "Could not save turf."
-      );
-    } finally {
-      setSavingTurf(false);
-    }
+    saveTurfMutation.mutate({ id: editingId, payload });
   }
 
-  async function handleDeleteTurf(id: number) {
-    setActionError(null);
-    setActionMessage(null);
-    setBusyId(id);
-    try {
-      await apiFetch(`/turfs/${id}`, { method: "DELETE" });
-      setActionMessage("Turf deleted.");
-      await loadData();
-    } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Could not delete turf.");
-    } finally {
-      setBusyId(null);
-    }
+  if (meQuery.isLoading || (isOwner && (statsQuery.isLoading || turfsQuery.isLoading))) {
+    return <LoadingState message="Loading owner dashboard..." />;
   }
 
-  async function handleBookingStatus(id: number, status: "Approved" | "Completed") {
-    setActionError(null);
-    setActionMessage(null);
-    setBusyId(id);
-    try {
-      await apiFetch(`/bookings/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status }),
-      });
-      setActionMessage(`Booking #${id} marked as ${status}.`);
-      await loadData();
-    } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Could not update booking.");
-    } finally {
-      setBusyId(null);
+  if (meQuery.error) {
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      return <LoadingState message="Redirecting to sign in..." />;
     }
+    return (
+      <ErrorState
+        message={meQuery.error instanceof ApiError ? meQuery.error.message : "Could not load owner dashboard."}
+        onRetry={() => meQuery.refetch()}
+      />
+    );
   }
 
-  if (loading) return <LoadingState message="Loading owner dashboard..." />;
-  if (error) return <ErrorState message={error} onRetry={loadData} />;
-
-  if (user && user.role !== "owner") {
+  if (user && !isOwner) {
     return (
       <EmptyState
         title="Owner access required"
@@ -193,6 +217,24 @@ export function OwnerDashboardClient() {
       />
     );
   }
+
+  const queryError = statsQuery.error || turfsQuery.error || bookingsQuery.error;
+  if (queryError) {
+    return (
+      <ErrorState
+        message={queryError instanceof ApiError ? queryError.message : "Could not load owner data."}
+        onRetry={() => {
+          void statsQuery.refetch();
+          void turfsQuery.refetch();
+          void bookingsQuery.refetch();
+        }}
+      />
+    );
+  }
+
+  const stats = statsQuery.data?.stats ?? null;
+  const turfs = turfsQuery.data?.turfs ?? [];
+  const bookings = bookingsQuery.data?.bookings ?? [];
 
   return (
     <div className="space-y-8">
@@ -331,10 +373,14 @@ export function OwnerDashboardClient() {
           <div>
             <button
               type="submit"
-              disabled={savingTurf}
+              disabled={saveTurfMutation.isPending}
               className="rounded-full bg-[#c8ff4d] px-6 py-2.5 text-sm font-bold text-[#0a1400] hover:brightness-95 disabled:opacity-50 cursor-pointer"
             >
-              {savingTurf ? "Saving..." : editingId ? "Update turf" : "Create turf"}
+              {saveTurfMutation.isPending
+                ? "Saving..."
+                : editingId
+                  ? "Update turf"
+                  : "Create turf"}
             </button>
           </div>
         </form>
@@ -387,7 +433,7 @@ export function OwnerDashboardClient() {
                   <button
                     type="button"
                     disabled={busyId === turf.id}
-                    onClick={() => handleDeleteTurf(turf.id)}
+                    onClick={() => deleteTurfMutation.mutate(turf.id)}
                     className="rounded-full border border-red-400/40 px-4 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/10 disabled:opacity-50 cursor-pointer"
                   >
                     Delete
@@ -422,7 +468,9 @@ export function OwnerDashboardClient() {
           </select>
         </div>
 
-        {bookings.length === 0 ? (
+        {bookingsQuery.isLoading ? (
+          <LoadingState message="Loading bookings..." />
+        ) : bookings.length === 0 ? (
           <EmptyState
             title="No bookings found"
             description="Paid player bookings will appear here for your approval."
@@ -460,7 +508,9 @@ export function OwnerDashboardClient() {
                         <button
                           type="button"
                           disabled={busyId === b.id}
-                          onClick={() => handleBookingStatus(b.id, "Approved")}
+                          onClick={() =>
+                            bookingStatusMutation.mutate({ id: b.id, status: "Approved" })
+                          }
                           className="rounded-full bg-[#c8ff4d] px-4 py-1.5 text-xs font-bold text-[#0a1400] hover:brightness-95 disabled:opacity-50 cursor-pointer"
                         >
                           Approve
@@ -470,7 +520,9 @@ export function OwnerDashboardClient() {
                         <button
                           type="button"
                           disabled={busyId === b.id}
-                          onClick={() => handleBookingStatus(b.id, "Completed")}
+                          onClick={() =>
+                            bookingStatusMutation.mutate({ id: b.id, status: "Completed" })
+                          }
                           className="rounded-full border border-sky-400/50 bg-sky-500/10 px-4 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 disabled:opacity-50 cursor-pointer"
                         >
                           Complete

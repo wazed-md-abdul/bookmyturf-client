@@ -2,89 +2,112 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney, getDashboardPath } from "@/lib/auth";
+import { queryKeys } from "@/lib/queryKeys";
 import type { AdminStats, PaymentRecord, Role, User } from "@/lib/types";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export function AdminDashboardClient() {
   const router = useRouter();
-  const [me, setMe] = useState<User | null>(null);
-  const [stats, setStats] = useState<AdminStats | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
-  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const queryClient = useQueryClient();
 
   const [roleFilter, setRoleFilter] = useState("");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const meRes = await apiFetch<{ user: User }>("/auth/me");
-      setMe(meRes.user);
-      if (meRes.user.role !== "admin") {
-        setLoading(false);
-        return;
-      }
-
-      const params = new URLSearchParams();
-      if (roleFilter) params.set("role", roleFilter);
-      if (search.trim()) params.set("search", search.trim());
-
-      const [statsRes, usersRes, paymentsRes] = await Promise.all([
-        apiFetch<{ stats: AdminStats }>("/admin/stats"),
-        apiFetch<{ users: User[] }>(`/admin/users?${params.toString()}`),
-        apiFetch<{ payments: PaymentRecord[] }>("/admin/payments"),
-      ]);
-
-      setStats(statsRes.stats);
-      setUsers(usersRes.users);
-      setPayments(paymentsRes.payments);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace("/login?next=/dashboard/admin");
-        return;
-      }
-      setError(err instanceof ApiError ? err.message : "Could not load admin dashboard.");
-    } finally {
-      setLoading(false);
-    }
-  }, [router, roleFilter, search]);
+  const meQuery = useQuery({
+    queryKey: queryKeys.auth.me,
+    queryFn: () => apiFetch<{ user: User }>("/auth/me"),
+    retry: false,
+  });
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      router.replace("/login?next=/dashboard/admin");
+    }
+  }, [meQuery.error, router]);
 
-  async function updateUser(id: number, patch: { role?: Role; is_blocked?: boolean }) {
-    setActionError(null);
-    setActionMessage(null);
-    setBusyId(id);
-    try {
-      await apiFetch(`/admin/users/${id}`, {
+  const me = meQuery.data?.user ?? null;
+  const isAdmin = me?.role === "admin";
+
+  const statsQuery = useQuery({
+    queryKey: queryKeys.admin.stats,
+    queryFn: () => apiFetch<{ stats: AdminStats }>("/admin/stats"),
+    enabled: isAdmin,
+  });
+
+  const userFilters = { role: roleFilter, search: search.trim() };
+
+  const usersQuery = useQuery({
+    queryKey: queryKeys.admin.users(userFilters),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (userFilters.role) params.set("role", userFilters.role);
+      if (userFilters.search) params.set("search", userFilters.search);
+      return apiFetch<{ users: User[] }>(`/admin/users?${params.toString()}`);
+    },
+    enabled: isAdmin,
+    placeholderData: keepPreviousData,
+  });
+
+  const paymentsQuery = useQuery({
+    queryKey: queryKeys.admin.payments,
+    queryFn: () => apiFetch<{ payments: PaymentRecord[] }>("/admin/payments"),
+    enabled: isAdmin,
+  });
+
+  const updateUserMutation = useMutation({
+    mutationFn: ({
+      id,
+      patch,
+    }: {
+      id: number;
+      patch: { role?: Role; is_blocked?: boolean };
+    }) =>
+      apiFetch(`/admin/users/${id}`, {
         method: "PATCH",
         body: JSON.stringify(patch),
-      });
-      setActionMessage(`Updated user #${id}.`);
-      await loadData();
-    } catch (err) {
+      }),
+    onMutate: ({ id }) => {
+      setActionError(null);
+      setActionMessage(null);
+      setBusyId(id);
+    },
+    onSuccess: (_res, vars) => {
+      setActionMessage(`Updated user #${vars.id}.`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
+    },
+    onError: (err) => {
       setActionError(err instanceof ApiError ? err.message : "Could not update user.");
-    } finally {
+    },
+    onSettled: () => {
       setBusyId(null);
-    }
+    },
+  });
+
+  if (meQuery.isLoading || (isAdmin && (statsQuery.isLoading || paymentsQuery.isLoading))) {
+    return <LoadingState message="Loading admin dashboard..." />;
   }
 
-  if (loading) return <LoadingState message="Loading admin dashboard..." />;
-  if (error) return <ErrorState message={error} onRetry={loadData} />;
+  if (meQuery.error) {
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      return <LoadingState message="Redirecting to sign in..." />;
+    }
+    return (
+      <ErrorState
+        message={meQuery.error instanceof ApiError ? meQuery.error.message : "Could not load admin dashboard."}
+        onRetry={() => meQuery.refetch()}
+      />
+    );
+  }
 
-  if (me && me.role !== "admin") {
+  if (me && !isAdmin) {
     return (
       <EmptyState
         title="Admin access required"
@@ -100,6 +123,24 @@ export function AdminDashboardClient() {
       />
     );
   }
+
+  const queryError = statsQuery.error || usersQuery.error || paymentsQuery.error;
+  if (queryError) {
+    return (
+      <ErrorState
+        message={queryError instanceof ApiError ? queryError.message : "Could not load admin data."}
+        onRetry={() => {
+          void statsQuery.refetch();
+          void usersQuery.refetch();
+          void paymentsQuery.refetch();
+        }}
+      />
+    );
+  }
+
+  const stats = statsQuery.data?.stats ?? null;
+  const users = usersQuery.data?.users ?? [];
+  const payments = paymentsQuery.data?.payments ?? [];
 
   return (
     <div className="space-y-8">
@@ -185,7 +226,9 @@ export function AdminDashboardClient() {
           </div>
         </div>
 
-        {users.length === 0 ? (
+        {usersQuery.isLoading ? (
+          <LoadingState message="Loading users..." />
+        ) : users.length === 0 ? (
           <EmptyState title="No users found" description="Try a different search or role filter." />
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
@@ -214,7 +257,12 @@ export function AdminDashboardClient() {
                         <select
                           disabled={isSelf || isBusy}
                           value={u.role}
-                          onChange={(e) => updateUser(u.id, { role: e.target.value as Role })}
+                          onChange={(e) =>
+                            updateUserMutation.mutate({
+                              id: u.id,
+                              patch: { role: e.target.value as Role },
+                            })
+                          }
                           className="rounded-lg border border-[#1d2f27] bg-[#050b09] px-2.5 py-1.5 text-xs text-[#eef5ef] disabled:opacity-50"
                         >
                           <option value="player">player</option>
@@ -229,7 +277,12 @@ export function AdminDashboardClient() {
                         <button
                           type="button"
                           disabled={isSelf || isBusy}
-                          onClick={() => updateUser(u.id, { is_blocked: !u.is_blocked })}
+                          onClick={() =>
+                            updateUserMutation.mutate({
+                              id: u.id,
+                              patch: { is_blocked: !u.is_blocked },
+                            })
+                          }
                           className={`rounded-full px-4 py-1.5 text-xs font-semibold border disabled:opacity-40 cursor-pointer ${
                             u.is_blocked
                               ? "border-[#c8ff4d]/50 text-[#c8ff4d] hover:bg-[#c8ff4d]/10"

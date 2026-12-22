@@ -2,89 +2,121 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney } from "@/lib/auth";
+import { queryKeys } from "@/lib/queryKeys";
 import type { Booking, User } from "@/lib/types";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export function PlayerDashboardClient() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const paymentQuery = searchParams.get("payment");
 
-  const [user, setUser] = useState<User | null>(null);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const me = await apiFetch<{ user: User }>("/auth/me");
-      setUser(me.user);
-      const res = await apiFetch<{ bookings: Booking[] }>("/bookings/mine");
-      setBookings(res.bookings);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace("/login?next=/dashboard/player");
-        return;
-      }
-      setError(
-        err instanceof ApiError ? err.message : "Could not load your bookings."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
+  const meQuery = useQuery({
+    queryKey: queryKeys.auth.me,
+    queryFn: () => apiFetch<{ user: User }>("/auth/me"),
+    retry: false,
+  });
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      router.replace("/login?next=/dashboard/player");
+    }
+  }, [meQuery.error, router]);
 
-  async function handlePay(bookingId: number) {
-    setActionError(null);
-    setBusyId(bookingId);
-    try {
-      const res = await apiFetch<{ gatewayUrl: string }>("/payments/init", {
+  const user = meQuery.data?.user ?? null;
+
+  const bookingsQuery = useQuery({
+    queryKey: queryKeys.bookings.mine,
+    queryFn: () => apiFetch<{ bookings: Booking[] }>("/bookings/mine"),
+    enabled: Boolean(user),
+  });
+
+  const payMutation = useMutation({
+    mutationFn: (bookingId: number) =>
+      apiFetch<{ gatewayUrl: string }>("/payments/init", {
         method: "POST",
         body: JSON.stringify({ booking_id: bookingId }),
-      });
+      }),
+    onMutate: (bookingId) => {
+      setActionError(null);
+      setBusyId(bookingId);
+    },
+    onSuccess: (res) => {
       window.location.href = res.gatewayUrl;
-    } catch (err) {
+    },
+    onError: (err) => {
       setActionError(
         err instanceof ApiError ? err.message : "Could not start payment."
       );
-    } finally {
+    },
+    onSettled: () => {
       setBusyId(null);
-    }
-  }
+    },
+  });
 
-  async function handleCancel(bookingId: number) {
-    setActionError(null);
-    setBusyId(bookingId);
-    try {
-      await apiFetch(`/bookings/${bookingId}`, {
+  const cancelMutation = useMutation({
+    mutationFn: (bookingId: number) =>
+      apiFetch(`/bookings/${bookingId}`, {
         method: "PATCH",
         body: JSON.stringify({ status: "Cancelled" }),
-      });
-      await loadData();
-    } catch (err) {
+      }),
+    onMutate: (bookingId) => {
+      setActionError(null);
+      setBusyId(bookingId);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bookings.mine });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.turfs.all });
+    },
+    onError: (err) => {
       setActionError(
         err instanceof ApiError ? err.message : "Could not cancel booking."
       );
-    } finally {
+    },
+    onSettled: () => {
       setBusyId(null);
-    }
+    },
+  });
+
+  if (meQuery.isLoading || (user && bookingsQuery.isLoading)) {
+    return <LoadingState message="Loading your dashboard..." />;
   }
 
-  if (loading) return <LoadingState message="Loading your dashboard..." />;
-  if (error) return <ErrorState message={error} onRetry={loadData} />;
+  if (meQuery.error) {
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      return <LoadingState message="Redirecting to sign in..." />;
+    }
+    return (
+      <ErrorState
+        message={meQuery.error instanceof ApiError ? meQuery.error.message : "Could not load your account."}
+        onRetry={() => meQuery.refetch()}
+      />
+    );
+  }
 
+  if (bookingsQuery.error) {
+    return (
+      <ErrorState
+        message={
+          bookingsQuery.error instanceof ApiError
+            ? bookingsQuery.error.message
+            : "Could not load your bookings."
+        }
+        onRetry={() => bookingsQuery.refetch()}
+      />
+    );
+  }
+
+  const bookings = bookingsQuery.data?.bookings ?? [];
   const activeCount = bookings.filter((b) =>
     ["Pending", "Paid", "Approved"].includes(b.status)
   ).length;
@@ -208,17 +240,17 @@ export function PlayerDashboardClient() {
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => handlePay(booking.id)}
+                        onClick={() => payMutation.mutate(booking.id)}
                         className="rounded-full bg-[#c8ff4d] px-5 py-2 text-xs font-bold text-[#0a1400] hover:brightness-95 disabled:opacity-50 cursor-pointer"
                       >
-                        {isBusy ? "Starting..." : "Pay now"}
+                        {isBusy && payMutation.isPending ? "Starting..." : "Pay now"}
                       </button>
                     )}
                     {canCancel && (
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => handleCancel(booking.id)}
+                        onClick={() => cancelMutation.mutate(booking.id)}
                         className="rounded-full border border-red-400/40 px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/10 disabled:opacity-50 cursor-pointer"
                       >
                         Cancel

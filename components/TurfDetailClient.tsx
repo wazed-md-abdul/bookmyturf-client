@@ -2,137 +2,107 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney, getTodayLocalDate } from "@/lib/auth";
+import { queryKeys } from "@/lib/queryKeys";
 import type { Booking, Turf, TurfSlot, User } from "@/lib/types";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 
 export function TurfDetailClient({ turfId }: { turfId: string }) {
   const router = useRouter();
-  const [turf, setTurf] = useState<Turf | null>(null);
-  const [turfLoading, setTurfLoading] = useState(true);
-  const [turfError, setTurfError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const [date, setDate] = useState(getTodayLocalDate());
-  const [slots, setSlots] = useState<TurfSlot[]>([]);
-  const [slotsLoading, setSlotsLoading] = useState(true);
-  const [slotsError, setSlotsError] = useState<string | null>(null);
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
-
-  const [bookingBusy, setBookingBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [pendingBooking, setPendingBooking] = useState<Booking | null>(null);
 
-  const loadTurf = useCallback(async () => {
-    setTurfLoading(true);
-    setTurfError(null);
-    try {
-      const res = await apiFetch<{ turf: Turf }>(`/turfs/${turfId}`);
-      setTurf(res.turf);
-    } catch (err) {
-      setTurfError(err instanceof ApiError ? err.message : "Could not load turf.");
-    } finally {
-      setTurfLoading(false);
-    }
-  }, [turfId]);
+  const turfQuery = useQuery({
+    queryKey: queryKeys.turfs.detail(turfId),
+    queryFn: () => apiFetch<{ turf: Turf }>(`/turfs/${turfId}`),
+  });
 
-  const loadSlots = useCallback(async () => {
-    setSlotsLoading(true);
-    setSlotsError(null);
-    setSelectedHour(null);
-    try {
-      const res = await apiFetch<{ slots: TurfSlot[] }>(
+  const turf = turfQuery.data?.turf ?? null;
+
+  const slotsQuery = useQuery({
+    queryKey: queryKeys.turfs.slots(turfId, date),
+    queryFn: () =>
+      apiFetch<{ slots: TurfSlot[] }>(
         `/turfs/${turfId}/slots?date=${encodeURIComponent(date)}`
-      );
-      setSlots(res.slots);
-    } catch (err) {
-      setSlotsError(err instanceof ApiError ? err.message : "Could not load slots.");
-    } finally {
-      setSlotsLoading(false);
-    }
-  }, [turfId, date]);
+      ),
+    enabled: Boolean(turf),
+  });
 
-  useEffect(() => {
-    loadTurf();
-  }, [loadTurf]);
+  const slots = slotsQuery.data?.slots ?? [];
 
-  useEffect(() => {
-    if (turf) {
-      loadSlots();
-    }
-  }, [turf, loadSlots]);
-
-  async function handleBookSlot() {
-    if (!turf || selectedHour === null) return;
-    setActionError(null);
-    setActionSuccess(null);
-    setBookingBusy(true);
-
-    try {
-      // Ensure user is logged in; redirect cleanly with internal ?next=
-      try {
-        await apiFetch<{ user: User }>("/auth/me");
-      } catch {
-        router.push(`/login?next=${encodeURIComponent(`/turfs/${turf.id}`)}`);
-        return;
-      }
-
-      const res = await apiFetch<{ booking: Booking }>("/bookings", {
+  const bookMutation = useMutation({
+    mutationFn: async (hour: number) => {
+      await apiFetch<{ user: User }>("/auth/me");
+      return apiFetch<{ booking: Booking }>("/bookings", {
         method: "POST",
         body: JSON.stringify({
-          turf_id: turf.id,
+          turf_id: Number(turfId),
           date,
-          hour: selectedHour,
+          hour,
         }),
       });
-
+    },
+    onSuccess: (res, hour) => {
       setPendingBooking(res.booking);
+      setSelectedHour(null);
+      setActionError(null);
       setActionSuccess(
-        `Slot reserved for ${date} (${formatHourRange(selectedHour)}). Complete payment within 10 minutes.`
+        `Slot reserved for ${date} (${formatHourRange(hour)}). Complete payment within 10 minutes.`
       );
-      await loadSlots();
-    } catch (err) {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.turfs.slots(turfId, date),
+      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.bookings.mine });
+    },
+    onError: (err) => {
       if (err instanceof ApiError && err.status === 401) {
-        router.push(`/login?next=${encodeURIComponent(`/turfs/${turf.id}`)}`);
+        router.push(`/login?next=${encodeURIComponent(`/turfs/${turfId}`)}`);
         return;
       }
       setActionError(
         err instanceof ApiError ? err.message : "Could not create booking."
       );
-    } finally {
-      setBookingBusy(false);
-    }
-  }
+    },
+  });
 
-  async function handlePayNow() {
-    if (!pendingBooking) return;
-    setActionError(null);
-    setBookingBusy(true);
-    try {
-      const res = await apiFetch<{ gatewayUrl: string }>("/payments/init", {
+  const payMutation = useMutation({
+    mutationFn: (bookingId: number) =>
+      apiFetch<{ gatewayUrl: string }>("/payments/init", {
         method: "POST",
-        body: JSON.stringify({ booking_id: pendingBooking.id }),
-      });
+        body: JSON.stringify({ booking_id: bookingId }),
+      }),
+    onSuccess: (res) => {
       window.location.href = res.gatewayUrl;
-    } catch (err) {
+    },
+    onError: (err) => {
       setActionError(
         err instanceof ApiError
           ? err.message
           : "Could not start payment session."
       );
-    } finally {
-      setBookingBusy(false);
-    }
-  }
+    },
+  });
 
-  if (turfLoading) return <LoadingState message="Loading turf details..." />;
-  if (turfError || !turf) {
+  const bookingBusy = bookMutation.isPending || payMutation.isPending;
+
+  if (turfQuery.isLoading) return <LoadingState message="Loading turf details..." />;
+  if (turfQuery.error || !turf) {
     return (
       <ErrorState
-        message={turfError || "Turf not found."}
-        onRetry={loadTurf}
+        message={
+          turfQuery.error instanceof ApiError
+            ? turfQuery.error.message
+            : "Turf not found."
+        }
+        onRetry={() => turfQuery.refetch()}
       />
     );
   }
@@ -232,6 +202,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
               min={getTodayLocalDate()}
               onChange={(e) => {
                 setDate(e.target.value);
+                setSelectedHour(null);
                 setPendingBooking(null);
                 setActionSuccess(null);
                 setActionError(null);
@@ -254,7 +225,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
               {pendingBooking && (
                 <button
                   type="button"
-                  onClick={handlePayNow}
+                  onClick={() => payMutation.mutate(pendingBooking.id)}
                   disabled={bookingBusy}
                   className="rounded-full bg-[#c8ff4d] px-5 py-2 text-xs font-bold text-[#0a1400] hover:brightness-95 cursor-pointer disabled:opacity-50"
                 >
@@ -271,10 +242,17 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
           </div>
         )}
 
-        {slotsLoading ? (
+        {slotsQuery.isLoading ? (
           <LoadingState message="Checking available slots..." />
-        ) : slotsError ? (
-          <ErrorState message={slotsError} onRetry={loadSlots} />
+        ) : slotsQuery.error ? (
+          <ErrorState
+            message={
+              slotsQuery.error instanceof ApiError
+                ? slotsQuery.error.message
+                : "Could not load slots."
+            }
+            onRetry={() => slotsQuery.refetch()}
+          />
         ) : slots.length === 0 ? (
           <EmptyState
             title="No slots available"
@@ -324,7 +302,9 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
               <button
                 type="button"
                 disabled={selectedHour === null || bookingBusy}
-                onClick={handleBookSlot}
+                onClick={() => {
+                  if (selectedHour !== null) bookMutation.mutate(selectedHour);
+                }}
                 className="rounded-full bg-[#c8ff4d] px-7 py-3 text-sm font-bold text-[#0a1400] hover:brightness-95 transition disabled:opacity-35 cursor-pointer"
               >
                 {bookingBusy ? "Reserving..." : "Book this slot"}

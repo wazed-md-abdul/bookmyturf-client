@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/auth";
+import { queryKeys } from "@/lib/queryKeys";
 import type { Pagination, Turf } from "@/lib/types";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 
@@ -15,46 +17,32 @@ export function TurfsListClient() {
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
 
-  const [turfs, setTurfs] = useState<Turf[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({
+  const filters = { search: search.trim(), area: area.trim(), size, sort, page };
+
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: queryKeys.turfs.list(filters),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filters.search) params.set("search", filters.search);
+      if (filters.area) params.set("area", filters.area);
+      if (filters.size) params.set("size", filters.size);
+      params.set("sort", filters.sort);
+      params.set("page", String(filters.page));
+      params.set("limit", "9");
+      return apiFetch<{ turfs: Turf[]; pagination: Pagination }>(
+        `/turfs?${params.toString()}`
+      );
+    },
+    placeholderData: keepPreviousData,
+  });
+
+  const turfs = data?.turfs ?? [];
+  const pagination = data?.pagination ?? {
     page: 1,
     limit: 9,
     total: 0,
     totalPages: 0,
-  });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadTurfs = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    const params = new URLSearchParams();
-    if (search.trim()) params.set("search", search.trim());
-    if (area.trim()) params.set("area", area.trim());
-    if (size) params.set("size", size);
-    params.set("sort", sort);
-    params.set("page", String(page));
-    params.set("limit", "9");
-
-    try {
-      const res = await apiFetch<{ turfs: Turf[]; pagination: Pagination }>(
-        `/turfs?${params.toString()}`
-      );
-      setTurfs(res.turfs);
-      setPagination(res.pagination);
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Could not load turfs."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [search, area, size, sort, page]);
-
-  useEffect(() => {
-    loadTurfs();
-  }, [loadTurfs]);
+  };
 
   function handleSearchSubmit(e: FormEvent) {
     e.preventDefault();
@@ -87,6 +75,7 @@ export function TurfsListClient() {
         </div>
         <p className="text-sm text-[#8da397]">
           {pagination.total} {pagination.total === 1 ? "turf" : "turfs"} found
+          {isFetching && !isLoading ? " · Updating..." : ""}
         </p>
       </div>
 
@@ -163,10 +152,13 @@ export function TurfsListClient() {
       </div>
 
       {/* States */}
-      {loading ? (
+      {isLoading ? (
         <LoadingState message="Loading football turfs..." />
       ) : error ? (
-        <ErrorState message={error} onRetry={loadTurfs} />
+        <ErrorState
+          message={error instanceof ApiError ? error.message : "Could not load turfs."}
+          onRetry={() => refetch()}
+        />
       ) : turfs.length === 0 ? (
         <EmptyState
           title="No turfs found"
