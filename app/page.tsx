@@ -22,7 +22,7 @@ import { QuickSearchBar } from "@/components/home/QuickSearchBar";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/auth";
 import { queryKeys } from "@/lib/queryKeys";
-import type { Pagination, Turf, TurfSlot } from "@/lib/types";
+import type { FeaturedOwner, Pagination, Turf, TurfSlot } from "@/lib/types";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -104,7 +104,13 @@ export default function Home() {
   });
 
   const slots = slotsQuery.data?.slots ?? [];
-  const featuredTurfs = topTurfs.slice(0, 3);
+  const featuredQuery = useQuery({
+    queryKey: queryKeys.turfs.featured,
+    queryFn: () =>
+      apiFetch<{ turfs: Turf[]; owners: FeaturedOwner[] }>("/turfs/featured"),
+  });
+  const featuredTurfs = featuredQuery.data?.turfs ?? [];
+  const featuredOwners = featuredQuery.data?.owners ?? [];
 
   // GSAP animations: hero headline reveal, scroll-linked pitch tilt, staggered section cards
   useGSAP(
@@ -441,7 +447,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ── Featured Turfs (real data) ── */}
+        {/* ── Featured Turfs & Owners (Admin-selected) ── */}
         <section className="wrap" data-reveal-group>
           <PitchDivider label="Featured" />
           <h2>Featured turfs</h2>
@@ -473,8 +479,59 @@ export default function Home() {
           ) : (
             <EmptyState
               title="No featured turfs yet"
-              description="Browse the turfs page to check newly listed grounds."
+              description="Check back soon — featured grounds selected by our team appear right here."
             />
+          )}
+
+          {featuredOwners.length > 0 && (
+            <div className="mt-8">
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d] mb-4">
+                Featured turf owners
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {featuredOwners.map((owner) => {
+                  const initials = owner.name
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((p) => p[0]?.toUpperCase() || "")
+                    .join("");
+                  return (
+                    <div
+                      key={owner.id}
+                      className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5 flex items-start gap-4"
+                    >
+                      {owner.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={owner.avatar_url}
+                          alt={owner.name}
+                          className="h-12 w-12 rounded-full object-cover border border-[#c8ff4d]/40 shrink-0"
+                        />
+                      ) : (
+                        <div className="h-12 w-12 rounded-full bg-[#162720] border border-[#1d2f27] flex items-center justify-center text-sm font-bold text-[#c8ff4d] shrink-0">
+                          {initials || "O"}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#eef5ef] truncate">
+                          {owner.name}
+                        </p>
+                        <p className="text-xs text-[#c8ff4d] truncate">
+                          {owner.business_name || `${owner.turf_count} turf${owner.turf_count === 1 ? "" : "s"}`}
+                          {owner.city ? ` · ${owner.city}` : ""}
+                        </p>
+                        {owner.bio && (
+                          <p className="mt-1.5 text-xs text-[#8da397] line-clamp-2">
+                            {owner.bio}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </section>
 

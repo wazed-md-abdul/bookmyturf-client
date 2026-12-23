@@ -167,6 +167,12 @@ export function PlayerDashboardClient() {
         </Link>
       }
     >
+      {user && user.is_flagged && (
+        <div className="rounded-2xl border border-amber-400/45 bg-amber-500/10 px-5 py-4 text-sm text-amber-100">
+          <strong>Account notice:</strong> Your account has been flagged by an
+          admin.{user.flag_reason ? ` Reason: ${user.flag_reason}` : ""}
+        </div>
+      )}
       {user && !user.profile_completed && (
         <div className="rounded-2xl border border-[#fff4cf]/40 bg-[#fff4cf]/10 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-[#fff4cf]">
           <span>

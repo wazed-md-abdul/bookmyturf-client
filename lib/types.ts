@@ -19,6 +19,10 @@ export interface User {
   preferred_position: string | null;
   business_name: string | null;
   profile_completed: boolean;
+  is_featured: boolean;
+  is_flagged: boolean;
+  flag_reason: string | null;
+  flagged_at: string | null;
   is_blocked: boolean;
   created_at: string;
 }
@@ -35,6 +39,8 @@ export interface Turf {
   close_hour: number;
   description: string;
   image_url: string | null;
+  is_featured?: boolean;
+  featured_at?: string | null;
   created_at: string;
 }
 
@@ -99,11 +105,59 @@ export interface OwnerStats {
   revenue: number;
 }
 
+export type FeatureRequestStatus = "Pending" | "Approved" | "Rejected";
+export type FeatureRequestType = "turf" | "profile";
+
+export interface FeatureRequest {
+  id: number;
+  owner_id: number;
+  turf_id: number | null;
+  request_type: FeatureRequestType;
+  message: string;
+  status: FeatureRequestStatus;
+  admin_note: string | null;
+  created_at: string;
+  updated_at: string;
+  owner_name?: string;
+  owner_email?: string;
+  owner_avatar_url?: string | null;
+  owner_is_flagged?: boolean;
+  owner_is_featured?: boolean;
+  turf_name?: string | null;
+  turf_area?: string | null;
+  turf_is_featured?: boolean | null;
+  message_count?: number;
+  last_message?: string | null;
+}
+
+export interface RequestMessage {
+  id: number;
+  request_id: number;
+  sender_id: number;
+  sender_role: "owner" | "admin";
+  sender_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface FeaturedOwner {
+  id: number;
+  name: string;
+  avatar_url: string | null;
+  city: string | null;
+  business_name: string | null;
+  bio: string;
+  turf_count: number;
+}
+
 export interface AdminStats {
   totalUsers: number;
   totalPlayers: number;
   totalOwners: number;
   blockedUsers: number;
+  flaggedUsers: number;
+  pendingFeatureRequests: number;
+  featuredTurfs: number;
   totalTurfs: number;
   totalBookings: number;
   activeBookings: number;

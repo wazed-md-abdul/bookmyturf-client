@@ -7,8 +7,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney, getDashboardPath } from "@/lib/auth";
 import { queryKeys } from "@/lib/queryKeys";
-import type { Booking, OwnerStats, Turf, User } from "@/lib/types";
+import type {
+  Booking,
+  FeatureRequest,
+  FeatureRequestType,
+  OwnerStats,
+  Turf,
+  User,
+} from "@/lib/types";
 import { DashboardShell } from "@/components/DashboardShell";
+import { RequestMessagesDialog } from "@/components/RequestMessagesDialog";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -67,6 +75,11 @@ export function OwnerDashboardClient() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Turf | null>(null);
 
+  const [reqType, setReqType] = useState<FeatureRequestType>("turf");
+  const [reqTurfId, setReqTurfId] = useState<string>("");
+  const [reqMessage, setReqMessage] = useState("");
+  const [chatRequest, setChatRequest] = useState<FeatureRequest | null>(null);
+
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
     queryFn: () => apiFetch<{ user: User }>("/auth/me"),
@@ -101,6 +114,59 @@ export function OwnerDashboardClient() {
         `/owner/bookings${statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : ""}`
       ),
     enabled: isOwner,
+  });
+
+  const requestsQuery = useQuery({
+    queryKey: queryKeys.owner.requests,
+    queryFn: () =>
+      apiFetch<{ requests: FeatureRequest[] }>("/owner/feature-requests"),
+    enabled: isOwner,
+  });
+
+  const createRequestMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<{ request: FeatureRequest }>("/owner/feature-requests", {
+        method: "POST",
+        body: JSON.stringify({
+          request_type: reqType,
+          turf_id: reqType === "turf" ? Number(reqTurfId) : null,
+          message: reqMessage,
+        }),
+      }),
+    onMutate: () => {
+      setActionError(null);
+      setActionMessage(null);
+    },
+    onSuccess: () => {
+      setReqMessage("");
+      setActionMessage("Feature request sent to the admin!");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.owner.requests });
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof ApiError
+          ? err.details?.map((d) => d.message).join(" · ") || err.message
+          : "Could not send request."
+      );
+    },
+  });
+
+  const cancelRequestMutation = useMutation({
+    mutationFn: (id: number) =>
+      apiFetch(`/owner/feature-requests/${id}`, { method: "DELETE" }),
+    onMutate: () => {
+      setActionError(null);
+      setActionMessage(null);
+    },
+    onSuccess: () => {
+      setActionMessage("Feature request cancelled.");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.owner.requests });
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof ApiError ? err.message : "Could not cancel request."
+      );
+    },
   });
 
   function startEdit(turf: Turf) {
@@ -269,6 +335,7 @@ export function OwnerDashboardClient() {
   const stats = statsQuery.data?.stats ?? null;
   const turfs = turfsQuery.data?.turfs ?? [];
   const bookings = bookingsQuery.data?.bookings ?? [];
+  const featureRequests = requestsQuery.data?.requests ?? [];
 
   return (
     <DashboardShell
@@ -283,9 +350,22 @@ export function OwnerDashboardClient() {
         { id: "form", label: editingId ? "Edit turf" : "Add turf", href: "#owner-form" },
         { id: "turfs", label: "My turfs", href: "#owner-turfs" },
         { id: "bookings", label: "Bookings", href: "#owner-bookings" },
+        { id: "featured", label: "Get featured", href: "#owner-featured" },
         { id: "profile", label: "Edit profile", href: "/profile" },
       ]}
     >
+      {user?.is_flagged && (
+        <div className="rounded-2xl border border-amber-400/45 bg-amber-500/10 px-5 py-4 text-sm text-amber-100">
+          <strong>Account notice:</strong> Your account has been flagged by an
+          admin.{user.flag_reason ? ` Reason: ${user.flag_reason}` : ""}
+        </div>
+      )}
+      {user?.is_featured && (
+        <div className="rounded-2xl border border-[#c8ff4d]/40 bg-[#c8ff4d]/10 px-5 py-3.5 text-sm text-[#eef5ef]">
+          <strong>Featured owner:</strong> Your profile is currently spotlighted
+          on the homepage.
+        </div>
+      )}
       {/* Scoreboard Stats */}
       {stats && (
         <section id="owner-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -461,12 +541,19 @@ export function OwnerDashboardClient() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3
-                      className="text-2xl uppercase text-[#c8ff4d]"
-                      style={{ fontFamily: "Anton, sans-serif" }}
-                    >
-                      {turf.name}
-                    </h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3
+                        className="text-2xl uppercase text-[#c8ff4d]"
+                        style={{ fontFamily: "Anton, sans-serif" }}
+                      >
+                        {turf.name}
+                      </h3>
+                      {turf.is_featured && (
+                        <span className="rounded-full bg-[#c8ff4d] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#081200]">
+                          Featured
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm text-[#8da397]">
                       {turf.area} · {turf.size}
                     </p>
@@ -608,6 +695,174 @@ export function OwnerDashboardClient() {
           </div>
         )}
       </section>
+
+      {/* Request Featured Spot + Admin Messaging */}
+      <section
+        id="owner-featured"
+        className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7 space-y-6"
+      >
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d]">
+            Homepage Spotlight
+          </p>
+          <h2
+            className="text-2xl uppercase text-[#eef5ef] mt-1"
+            style={{ fontFamily: "Anton, sans-serif" }}
+          >
+            Request Featured Spot
+          </h2>
+          <p className="mt-1 text-sm text-[#8da397]">
+            Ask the admin to feature one of your turfs or your owner profile on
+            the homepage, and chat directly through the message box.
+          </p>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createRequestMutation.mutate();
+          }}
+          className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4 sm:p-5"
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="req-type">What should be featured?</Label>
+            <Select
+              value={reqType}
+              onValueChange={(v) => setReqType(v as FeatureRequestType)}
+            >
+              <SelectTrigger id="req-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="turf">One of my turfs</SelectItem>
+                <SelectItem value="profile">My owner profile</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {reqType === "turf" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="req-turf">Choose turf</Label>
+              <Select value={reqTurfId} onValueChange={setReqTurfId}>
+                <SelectTrigger id="req-turf">
+                  <SelectValue placeholder="Pick a turf" />
+                </SelectTrigger>
+                <SelectContent>
+                  {turfs.map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)}>
+                      {t.name} ({t.area})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="md:col-span-2 space-y-1.5">
+            <Label htmlFor="req-message">Message to admin</Label>
+            <Textarea
+              id="req-message"
+              required
+              rows={2}
+              minLength={5}
+              maxLength={1000}
+              value={reqMessage}
+              onChange={(e) => setReqMessage(e.target.value)}
+              placeholder="Tell the admin why players will love your pitch (e.g. new floodlights, fresh grass, weekend availability)."
+            />
+          </div>
+
+          <div>
+            <Button
+              type="submit"
+              disabled={
+                createRequestMutation.isPending ||
+                (reqType === "turf" && !reqTurfId) ||
+                reqMessage.trim().length < 5
+              }
+            >
+              {createRequestMutation.isPending ? "Sending..." : "Send request"}
+            </Button>
+          </div>
+        </form>
+
+        {/* Submitted Requests */}
+        {requestsQuery.isLoading ? (
+          <LoadingState message="Loading your requests..." />
+        ) : featureRequests.length === 0 ? (
+          <EmptyState
+            title="No feature requests yet"
+            description="Send a request above to pitch your turf or profile for the homepage spotlight."
+          />
+        ) : (
+          <div className="space-y-3">
+            {featureRequests.map((req) => (
+              <div
+                key={req.id}
+                className="rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <p className="font-bold text-[#eef5ef]">
+                      {req.request_type === "profile"
+                        ? "Owner Profile Spotlight"
+                        : req.turf_name || `Turf #${req.turf_id}`}
+                    </p>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                        req.status === "Approved"
+                          ? "bg-[#c8ff4d] text-[#081200]"
+                          : req.status === "Rejected"
+                            ? "bg-[#2a1212] text-red-200 border border-red-400/40"
+                            : "bg-[#162720] text-[#fff4cf] border border-[#fff4cf]/35"
+                      }`}
+                    >
+                      {req.status}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#c3d3ca] line-clamp-2">
+                    {req.last_message || req.message}
+                  </p>
+                  {req.admin_note && (
+                    <p className="text-xs text-[#c8ff4d]">
+                      Admin note: {req.admin_note}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setChatRequest(req)}
+                  >
+                    Messages ({req.message_count ?? 1})
+                  </Button>
+                  {req.status === "Pending" && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={cancelRequestMutation.isPending}
+                      onClick={() => cancelRequestMutation.mutate(req.id)}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Owner <-> Admin Messaging Dialog */}
+      <RequestMessagesDialog
+        role="owner"
+        request={chatRequest}
+        onClose={() => setChatRequest(null)}
+      />
 
       {/* Delete Turf Confirmation Dialog (shadcn/ui) */}
       <Dialog
