@@ -74,23 +74,26 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <div className="w-full max-w-md mx-auto rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-6 sm:p-8">
+    <div className="w-full max-w-md rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-6 sm:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d]">
+        {isRegister ? "Join the squad" : "Tunnel entrance"}
+      </p>
       <h1
-        className="text-4xl uppercase text-[#eef5ef]"
+        className="mt-1 text-4xl uppercase text-[#eef5ef]"
         style={{ fontFamily: "Anton, sans-serif" }}
       >
         {isRegister ? "Create account" : "Welcome back"}
       </h1>
       <p className="mt-2 text-sm text-[#8da397]">
         {isRegister
-          ? "Join BookMyTurf to reserve football pitches by the hour."
-          : "Sign in to book slots or manage your dashboard."}
+          ? "New accounts start as players. Reserve football turfs in minutes."
+          : "Sign in to reserve slots, pay online, or open your dashboard."}
       </p>
 
       {error && (
         <div
           role="alert"
-          className="mt-5 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+          className="mt-5 rounded-xl border border-red-400/35 bg-[#120b0b] px-4 py-3 text-sm text-red-200"
         >
           {error}
         </div>
@@ -99,7 +102,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         {isRegister && (
           <div>
-            <label htmlFor="name" className="block text-xs font-semibold uppercase tracking-wide text-[#8da397]">
+            <label
+              htmlFor="name"
+              className="block text-[11px] font-bold uppercase tracking-wider text-[#8da397]"
+            >
               Full name
             </label>
             <input
@@ -116,7 +122,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         )}
 
         <div>
-          <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-wide text-[#8da397]">
+          <label
+            htmlFor="email"
+            className="block text-[11px] font-bold uppercase tracking-wider text-[#8da397]"
+          >
             Email
           </label>
           <input
@@ -131,7 +140,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </div>
 
         <div>
-          <label htmlFor="password" className="block text-xs font-semibold uppercase tracking-wide text-[#8da397]">
+          <label
+            htmlFor="password"
+            className="block text-[11px] font-bold uppercase tracking-wider text-[#8da397]"
+          >
             Password
           </label>
           <input
@@ -149,7 +161,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <button
           type="submit"
           disabled={authMutation.isPending}
-          className="w-full rounded-full bg-[#c8ff4d] py-3 text-sm font-bold text-[#0a1400] hover:brightness-95 transition disabled:opacity-50 cursor-pointer"
+          className="w-full rounded-full bg-[#c8ff4d] py-3.5 text-sm font-bold text-[#0a1400] hover:brightness-95 transition disabled:opacity-50 cursor-pointer"
         >
           {authMutation.isPending
             ? isRegister
@@ -169,7 +181,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
       <p className="mt-6 text-center text-sm text-[#8da397]">
         {isRegister ? "Already have an account? " : "New to BookMyTurf? "}
-        <Link href={switchHref} className="font-semibold text-[#c8ff4d] hover:underline">
+        <Link
+          href={switchHref}
+          className="font-semibold text-[#c8ff4d] hover:underline"
+        >
           {isRegister ? "Sign in" : "Create one"}
         </Link>
       </p>

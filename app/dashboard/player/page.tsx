@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { PlayerDashboardClient } from "@/components/PlayerDashboardClient";
 import { LoadingState } from "@/components/StateViews";
@@ -12,6 +13,7 @@ export default function PlayerDashboardPage() {
           <PlayerDashboardClient />
         </Suspense>
       </main>
+      <Footer />
     </div>
   );
 }

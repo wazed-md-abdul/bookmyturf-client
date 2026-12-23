@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { LoadingState } from "@/components/StateViews";
 import { TurfDetailClient } from "@/components/TurfDetailClient";
@@ -25,6 +26,7 @@ export default function TurfDetailPage({
           <TurfDetailLoader params={params} />
         </Suspense>
       </main>
+      <Footer />
     </div>
   );
 }

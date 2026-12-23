@@ -8,6 +8,8 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney, getDashboardPath } from "@/lib/auth";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Booking, OwnerStats, Turf, User } from "@/lib/types";
+import { DashboardShell } from "@/components/DashboardShell";
+import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -95,7 +97,7 @@ export function OwnerDashboardClient() {
     });
     setActionError(null);
     setActionMessage(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.getElementById("owner-form")?.scrollIntoView({ behavior: "smooth" });
   }
 
   function resetForm() {
@@ -113,7 +115,9 @@ export function OwnerDashboardClient() {
       setActionMessage(null);
     },
     onSuccess: (_res, vars) => {
-      setActionMessage(vars.id ? "Turf updated successfully." : "Turf created successfully.");
+      setActionMessage(
+        vars.id ? "Turf updated successfully." : "Turf created successfully."
+      );
       resetForm();
       void queryClient.invalidateQueries({ queryKey: queryKeys.owner.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.turfs.all });
@@ -195,7 +199,11 @@ export function OwnerDashboardClient() {
     }
     return (
       <ErrorState
-        message={meQuery.error instanceof ApiError ? meQuery.error.message : "Could not load owner dashboard."}
+        message={
+          meQuery.error instanceof ApiError
+            ? meQuery.error.message
+            : "Could not load owner dashboard."
+        }
         onRetry={() => meQuery.refetch()}
       />
     );
@@ -222,7 +230,11 @@ export function OwnerDashboardClient() {
   if (queryError) {
     return (
       <ErrorState
-        message={queryError instanceof ApiError ? queryError.message : "Could not load owner data."}
+        message={
+          queryError instanceof ApiError
+            ? queryError.message
+            : "Could not load owner data."
+        }
         onRetry={() => {
           void statsQuery.refetch();
           void turfsQuery.refetch();
@@ -237,39 +249,27 @@ export function OwnerDashboardClient() {
   const bookings = bookingsQuery.data?.bookings ?? [];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1
-          className="text-4xl sm:text-5xl uppercase text-[#eef5ef]"
-          style={{ fontFamily: "Anton, sans-serif" }}
-        >
-          Owner <span className="text-[#c8ff4d]">Dashboard</span>
-        </h1>
-        <p className="mt-1 text-sm text-[#8da397]">
-          Manage your football turfs, approve paid bookings, and track earnings.
-        </p>
-      </div>
-
-      {/* Stats */}
+    <DashboardShell
+      role="owner"
+      userName={user?.name}
+      title="Owner"
+      accent="Dashboard"
+      subtitle="Manage your football grounds, approve paid bookings, and track revenue."
+      items={[
+        { id: "stats", label: "Overview", href: "#owner-stats" },
+        { id: "form", label: editingId ? "Edit turf" : "Add turf", href: "#owner-form" },
+        { id: "turfs", label: "My turfs", href: "#owner-turfs" },
+        { id: "bookings", label: "Bookings", href: "#owner-bookings" },
+      ]}
+    >
+      {/* Scoreboard Stats */}
       {stats && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5">
-            <p className="text-xs uppercase text-[#8da397]">My Turfs</p>
-            <p className="mt-2 text-3xl font-bold text-[#eef5ef]">{stats.totalTurfs}</p>
-          </div>
-          <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5">
-            <p className="text-xs uppercase text-[#8da397]">Needs Approval</p>
-            <p className="mt-2 text-3xl font-bold text-[#c8ff4d]">{stats.pendingApprovals}</p>
-          </div>
-          <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5">
-            <p className="text-xs uppercase text-[#8da397]">Completed</p>
-            <p className="mt-2 text-3xl font-bold text-[#eef5ef]">{stats.completedBookings}</p>
-          </div>
-          <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5">
-            <p className="text-xs uppercase text-[#8da397]">Revenue</p>
-            <p className="mt-2 text-3xl font-bold text-[#fff4cf]">{formatMoney(stats.revenue)}</p>
-          </div>
-        </div>
+        <section id="owner-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <ScoreboardStat label="My Turfs" value={stats.totalTurfs} tone="chalk" />
+          <ScoreboardStat label="Needs Approval" value={stats.pendingApprovals} tone="lime" />
+          <ScoreboardStat label="Completed" value={stats.completedBookings} tone="chalk" />
+          <ScoreboardStat label="Revenue" value={stats.revenue} prefix="৳" tone="flood" />
+        </section>
       )}
 
       {actionMessage && (
@@ -278,13 +278,16 @@ export function OwnerDashboardClient() {
         </div>
       )}
       {actionError && (
-        <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+        <div className="rounded-xl border border-red-400/35 bg-[#120b0b] px-4 py-3 text-sm text-red-200">
           {actionError}
         </div>
       )}
 
       {/* Add / Edit Turf Form */}
-      <section className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7">
+      <section
+        id="owner-form"
+        className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7"
+      >
         <div className="flex items-center justify-between gap-4 mb-5">
           <h2
             className="text-2xl uppercase text-[#eef5ef]"
@@ -296,14 +299,17 @@ export function OwnerDashboardClient() {
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs text-[#8da397] hover:text-[#eef5ef] cursor-pointer"
+              className="text-xs font-semibold text-[#8da397] hover:text-[#eef5ef] cursor-pointer"
             >
               Cancel edit
             </button>
           )}
         </div>
 
-        <form onSubmit={handleSaveTurf} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <form
+          onSubmit={handleSaveTurf}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+        >
           <input
             required
             placeholder="Turf name"
@@ -365,7 +371,7 @@ export function OwnerDashboardClient() {
           />
           <textarea
             rows={2}
-            placeholder="Short description"
+            placeholder="Short description (mention lights, parking, washrooms)"
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
@@ -387,7 +393,7 @@ export function OwnerDashboardClient() {
       </section>
 
       {/* Owner Turfs List */}
-      <section className="space-y-4">
+      <section id="owner-turfs" className="space-y-4">
         <h2
           className="text-2xl uppercase text-[#eef5ef]"
           style={{ fontFamily: "Anton, sans-serif" }}
@@ -401,28 +407,33 @@ export function OwnerDashboardClient() {
             description="Use the form above to add your first football pitch."
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {turfs.map((turf) => (
               <div
                 key={turf.id}
                 className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5 flex flex-col gap-3"
               >
-                <div>
-                  <h3
-                    className="text-2xl uppercase text-[#c8ff4d]"
-                    style={{ fontFamily: "Anton, sans-serif" }}
-                  >
-                    {turf.name}
-                  </h3>
-                  <p className="text-sm text-[#8da397]">
-                    {turf.area} · {turf.size} · {formatMoney(turf.price_per_hour)}/hr
-                  </p>
-                  <p className="text-xs text-[#8da397] mt-1">
-                    Hours: {String(turf.open_hour).padStart(2, "0")}:00 –{" "}
-                    {String(turf.close_hour).padStart(2, "0")}:00
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3
+                      className="text-2xl uppercase text-[#c8ff4d]"
+                      style={{ fontFamily: "Anton, sans-serif" }}
+                    >
+                      {turf.name}
+                    </h3>
+                    <p className="text-sm text-[#8da397]">
+                      {turf.area} · {turf.size}
+                    </p>
+                  </div>
+                  <p className="scoreboard-num text-2xl text-[#fff4cf]">
+                    {formatMoney(turf.price_per_hour)}
                   </p>
                 </div>
-                <div className="mt-auto flex gap-2 pt-2 border-t border-[#1d2f27]">
+                <p className="text-xs text-[#8da397]">
+                  Hours: {String(turf.open_hour).padStart(2, "0")}:00 –{" "}
+                  {String(turf.close_hour).padStart(2, "0")}:00
+                </p>
+                <div className="mt-auto flex gap-2 pt-3 border-t border-dashed border-[#1d2f27]">
                   <button
                     type="button"
                     onClick={() => startEdit(turf)}
@@ -445,8 +456,8 @@ export function OwnerDashboardClient() {
         )}
       </section>
 
-      {/* Bookings Management */}
-      <section className="space-y-4">
+      {/* Incoming Bookings Table */}
+      <section id="owner-bookings" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2
             className="text-2xl uppercase text-[#eef5ef]"
@@ -457,7 +468,7 @@ export function OwnerDashboardClient() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+            className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3.5 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
           >
             <option value="">All statuses</option>
             <option value="Pending">Pending</option>
@@ -477,8 +488,8 @@ export function OwnerDashboardClient() {
           />
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
-            <table className="w-full text-left text-sm min-w-[700px]">
-              <thead className="border-b border-[#1d2f27] text-xs uppercase text-[#8da397]">
+            <table className="w-full text-left text-sm min-w-[680px]">
+              <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
                 <tr>
                   <th className="p-4">Turf</th>
                   <th className="p-4">Player</th>
@@ -490,8 +501,8 @@ export function OwnerDashboardClient() {
               </thead>
               <tbody className="divide-y divide-[#1d2f27]/70">
                 {bookings.map((b) => (
-                  <tr key={b.id}>
-                    <td className="p-4 font-medium text-[#eef5ef]">{b.turf_name}</td>
+                  <tr key={b.id} className="hover:bg-[#10201a]/40 transition-colors">
+                    <td className="p-4 font-semibold text-[#eef5ef]">{b.turf_name}</td>
                     <td className="p-4">
                       <div className="text-[#eef5ef]">{b.player_name}</div>
                       <div className="text-xs text-[#8da397]">{b.player_email}</div>
@@ -499,7 +510,9 @@ export function OwnerDashboardClient() {
                     <td className="p-4 text-[#eef5ef]">
                       {b.date} · {formatHourRange(b.hour)}
                     </td>
-                    <td className="p-4 text-[#eef5ef]">{formatMoney(b.amount)}</td>
+                    <td className="p-4 font-semibold text-[#fff4cf]">
+                      {formatMoney(b.amount)}
+                    </td>
                     <td className="p-4">
                       <StatusBadge status={b.status} />
                     </td>
@@ -509,7 +522,10 @@ export function OwnerDashboardClient() {
                           type="button"
                           disabled={busyId === b.id}
                           onClick={() =>
-                            bookingStatusMutation.mutate({ id: b.id, status: "Approved" })
+                            bookingStatusMutation.mutate({
+                              id: b.id,
+                              status: "Approved",
+                            })
                           }
                           className="rounded-full bg-[#c8ff4d] px-4 py-1.5 text-xs font-bold text-[#0a1400] hover:brightness-95 disabled:opacity-50 cursor-pointer"
                         >
@@ -521,7 +537,10 @@ export function OwnerDashboardClient() {
                           type="button"
                           disabled={busyId === b.id}
                           onClick={() =>
-                            bookingStatusMutation.mutate({ id: b.id, status: "Completed" })
+                            bookingStatusMutation.mutate({
+                              id: b.id,
+                              status: "Completed",
+                            })
                           }
                           className="rounded-full border border-sky-400/50 bg-sky-500/10 px-4 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 disabled:opacity-50 cursor-pointer"
                         >
@@ -536,6 +555,6 @@ export function OwnerDashboardClient() {
           </div>
         )}
       </section>
-    </div>
+    </DashboardShell>
   );
 }

@@ -1,24 +1,57 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney, getTodayLocalDate } from "@/lib/auth";
 import { queryKeys } from "@/lib/queryKeys";
-import type { Booking, Turf, TurfSlot, User } from "@/lib/types";
+import type { Booking, Pagination, Turf, TurfSlot, User } from "@/lib/types";
+import { MatchTicketCard } from "@/components/MatchTicketCard";
+import { PitchBackdrop } from "@/components/PitchBackdrop";
+import { PitchDivider } from "@/components/PitchDivider";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
+
+const FACILITIES_CHECKLIST = [
+  "Floodlight brightness & evening backup",
+  "Parking space for bikes and cars",
+  "Changing room & washroom access",
+  "Drinking water & sideline seating",
+] as const;
+
+const RULES_LIST = [
+  "Each slot is exactly 1 hour in the turf's local time.",
+  "Unpaid Pending bookings expire automatically after 10 minutes.",
+  "Bookings become Paid only after server-side payment verification.",
+  "Only the turf owner approves or completes a booking.",
+  "You can cancel your own Pending, Paid, or Approved booking from your dashboard.",
+] as const;
 
 export function TurfDetailClient({ turfId }: { turfId: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [date, setDate] = useState(getTodayLocalDate());
+  const initialDateParam = searchParams.get("date");
+  const initialHourParam = searchParams.get("hour");
+
+  const [date, setDate] = useState("");
+  const [minDate, setMinDate] = useState("");
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [pendingBooking, setPendingBooking] = useState<Booking | null>(null);
+
+  useEffect(() => {
+    const today = getTodayLocalDate();
+    setMinDate(today);
+    if (initialDateParam && /^\d{4}-\d{2}-\d{2}$/.test(initialDateParam)) {
+      setDate(initialDateParam);
+    } else {
+      setDate(today);
+    }
+  }, [initialDateParam]);
 
   const turfQuery = useQuery({
     queryKey: queryKeys.turfs.detail(turfId),
@@ -28,15 +61,44 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
   const turf = turfQuery.data?.turf ?? null;
 
   const slotsQuery = useQuery({
-    queryKey: queryKeys.turfs.slots(turfId, date),
+    queryKey: queryKeys.turfs.slots(turfId, date || "pending"),
     queryFn: () =>
       apiFetch<{ slots: TurfSlot[] }>(
         `/turfs/${turfId}/slots?date=${encodeURIComponent(date)}`
       ),
-    enabled: Boolean(turf),
+    enabled: Boolean(turf && date),
   });
 
   const slots = slotsQuery.data?.slots ?? [];
+
+  // Pre-select ?hour= hint once if that slot is available
+  useEffect(() => {
+    if (!initialHourParam || selectedHour !== null || slots.length === 0) return;
+    const hint = Number(initialHourParam);
+    if (Number.isInteger(hint) && slots.some((s) => s.hour === hint && s.available)) {
+      setSelectedHour(hint);
+    }
+  }, [initialHourParam, slots, selectedHour]);
+
+  // Similar turfs in the same area (or same size fallback)
+  const similarQuery = useQuery({
+    queryKey: queryKeys.turfs.list({
+      search: "",
+      area: turf?.area ?? "",
+      size: "",
+      sort: "newest",
+      page: 1,
+    }),
+    queryFn: () =>
+      apiFetch<{ turfs: Turf[]; pagination: Pagination }>(
+        `/turfs?area=${encodeURIComponent(turf!.area)}&limit=4&sort=newest`
+      ),
+    enabled: Boolean(turf?.area),
+  });
+
+  const similarTurfs = (similarQuery.data?.turfs ?? [])
+    .filter((t) => String(t.id) !== turfId)
+    .slice(0, 3);
 
   const bookMutation = useMutation({
     mutationFn: async (hour: number) => {
@@ -93,7 +155,8 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
 
   const bookingBusy = bookMutation.isPending || payMutation.isPending;
 
-  if (turfQuery.isLoading) return <LoadingState message="Loading turf details..." />;
+  if (turfQuery.isLoading)
+    return <LoadingState message="Loading turf details..." />;
   if (turfQuery.error || !turf) {
     return (
       <ErrorState
@@ -108,15 +171,15 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 page-enter">
       <Link
         href="/turfs"
-        className="inline-flex items-center text-sm text-[#8da397] hover:text-[#c8ff4d]"
+        className="inline-flex items-center text-sm font-medium text-[#8da397] hover:text-[#c8ff4d] transition-colors"
       >
         ← Back to all turfs
       </Link>
 
-      {/* Turf Header */}
+      {/* Match-night Turf Hero */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7">
         <div className="lg:col-span-2">
           {turf.image_url ? (
@@ -124,11 +187,11 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
             <img
               src={turf.image_url}
               alt={turf.name}
-              className="h-64 w-full rounded-2xl object-cover border border-[#1d2f27]"
+              className="h-64 sm:h-72 w-full rounded-2xl object-cover border border-[#1d2f27]"
             />
           ) : (
             <div
-              className="h-64 w-full rounded-2xl border border-[#1d2f27]"
+              className="h-64 sm:h-72 w-full rounded-2xl border border-[#1d2f27]"
               style={{
                 background:
                   "radial-gradient(circle,transparent 40px,#eef5ef88 41px 43px,transparent 44px),linear-gradient(90deg,transparent calc(50% - 1px),#eef5ef88 0 calc(50% + 1px),transparent 0),repeating-linear-gradient(90deg,#0f3d25 0 12.5%,#0c331f 0 25%)",
@@ -137,18 +200,20 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
           )}
         </div>
 
-        <div className="lg:col-span-3 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-3 flex flex-col justify-between gap-5">
           <div>
+            <span className="inline-block rounded-md border border-[#c8ff4d]/35 bg-[#c8ff4d]/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#c8ff4d]">
+              {turf.size}
+            </span>
             <h1
-              className="text-4xl sm:text-5xl uppercase text-[#c8ff4d]"
+              className="mt-2 text-4xl sm:text-5xl uppercase text-[#eef5ef]"
               style={{ fontFamily: "Anton, sans-serif" }}
             >
               {turf.name}
             </h1>
             <p className="mt-2 text-sm text-[#8da397]">
-              {turf.area} · {turf.size} · Open{" "}
-              {String(turf.open_hour).padStart(2, "0")}:00 –{" "}
-              {String(turf.close_hour).padStart(2, "0")}:00
+              {turf.area} · Open {String(turf.open_hour).padStart(2, "0")}:00 –{" "}
+              {String(turf.close_hour).padStart(2, "0")}:00 (local time)
             </p>
             {turf.owner_name && (
               <p className="mt-1 text-xs text-[#8da397]">
@@ -156,161 +221,282 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
               </p>
             )}
             <p className="mt-4 text-sm text-[#eef5ef]/90 leading-relaxed">
-              {turf.description || "Football turf available for hourly booking."}
+              {turf.description ||
+                "Football turf available for hourly booking under the lights."}
             </p>
           </div>
 
-          <div className="pt-4 border-t border-[#1d2f27] flex items-center justify-between flex-wrap gap-3">
+          <div className="pt-4 border-t border-dashed border-[#1d2f27] flex items-center justify-between flex-wrap gap-3">
             <div>
-              <span className="text-xs uppercase tracking-wide text-[#8da397]">
-                Price per hour
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8da397]">
+                Rate per hour
               </span>
-              <p className="text-2xl font-bold text-[#eef5ef]">
+              <p className="scoreboard-num text-4xl text-[#c8ff4d] leading-none mt-1">
                 {formatMoney(turf.price_per_hour)}
               </p>
             </div>
-            <span className="rounded-full border border-[#c8ff4d]/40 bg-[#c8ff4d]/10 px-3 py-1 text-xs font-semibold text-[#c8ff4d]">
-              Local time · 10 min unpaid hold
+            <span className="rounded-full border border-[#fff4cf]/35 bg-[#fff4cf]/10 px-3.5 py-1.5 text-xs font-semibold text-[#fff4cf]">
+              10-min unpaid hold · Verified online payment
             </span>
           </div>
         </div>
       </div>
 
-      {/* Slots Picker */}
-      <section className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2
-              className="text-3xl uppercase text-[#eef5ef]"
-              style={{ fontFamily: "Anton, sans-serif" }}
-            >
-              Pick your slot
-            </h2>
-            <p className="text-sm text-[#8da397]">
-              Booked and active holds are locked automatically by the server.
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="slot-date" className="block text-xs uppercase text-[#8da397] mb-1">
-              Date
-            </label>
-            <input
-              id="slot-date"
-              type="date"
-              value={date}
-              min={getTodayLocalDate()}
-              onChange={(e) => {
-                setDate(e.target.value);
-                setSelectedHour(null);
-                setPendingBooking(null);
-                setActionSuccess(null);
-                setActionError(null);
-              }}
-              className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {actionError && (
-          <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-            {actionError}
-          </div>
-        )}
-
-        {actionSuccess && (
-          <div className="rounded-xl border border-[#c8ff4d]/40 bg-[#c8ff4d]/10 px-4 py-4 text-sm text-[#eef5ef] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <span>{actionSuccess}</span>
-            <div className="flex flex-wrap gap-2">
-              {pendingBooking && (
-                <button
-                  type="button"
-                  onClick={() => payMutation.mutate(pendingBooking.id)}
-                  disabled={bookingBusy}
-                  className="rounded-full bg-[#c8ff4d] px-5 py-2 text-xs font-bold text-[#0a1400] hover:brightness-95 cursor-pointer disabled:opacity-50"
-                >
-                  Pay now
-                </button>
-              )}
-              <Link
-                href="/dashboard/player"
-                className="rounded-full border border-[#1d2f27] px-4 py-2 text-xs font-semibold text-[#eef5ef] hover:border-[#c8ff4d]"
+      {/* Floodlight Slot Picker */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-6 sm:p-8 space-y-6">
+        <PitchBackdrop lit={selectedHour !== null} />
+        <div className="relative z-10 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2
+                className="text-3xl uppercase text-[#eef5ef]"
+                style={{ fontFamily: "Anton, sans-serif" }}
               >
-                My bookings
-              </Link>
+                Pick your slot
+              </h2>
+              <p className="text-sm text-[#c3d3ca]">
+                Tap a free hour to light up the pitch and lock your spot.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="slot-date"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[#8da397] mb-1"
+              >
+                Match Date
+              </label>
+              <input
+                id="slot-date"
+                type="date"
+                value={date}
+                min={minDate || undefined}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setSelectedHour(null);
+                  setPendingBooking(null);
+                  setActionSuccess(null);
+                  setActionError(null);
+                }}
+                className="rounded-xl border border-[#1d2f27] bg-[#050b09]/90 px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+              />
             </div>
           </div>
-        )}
 
-        {slotsQuery.isLoading ? (
-          <LoadingState message="Checking available slots..." />
-        ) : slotsQuery.error ? (
-          <ErrorState
-            message={
-              slotsQuery.error instanceof ApiError
-                ? slotsQuery.error.message
-                : "Could not load slots."
-            }
-            onRetry={() => slotsQuery.refetch()}
-          />
-        ) : slots.length === 0 ? (
-          <EmptyState
-            title="No slots available"
-            description="This turf has no opening hours configured for this day."
-          />
-        ) : (
-          <>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-              {slots.map((slot) => {
-                const isSelected = selectedHour === slot.hour;
-                return (
+          {actionError && (
+            <div className="rounded-xl border border-red-400/35 bg-[#120b0b]/90 px-4 py-3 text-sm text-red-200">
+              {actionError}
+            </div>
+          )}
+
+          {actionSuccess && pendingBooking && (
+            <MatchTicketCard
+              stub={
+                <>
                   <button
-                    key={slot.hour}
                     type="button"
-                    disabled={!slot.available}
-                    aria-pressed={isSelected}
-                    onClick={() => setSelectedHour(slot.hour)}
-                    className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
-                      !slot.available
-                        ? "border-[#1d2f27] opacity-35 line-through cursor-not-allowed"
-                        : isSelected
-                          ? "border-[#fff4cf] bg-[#fff4cf] text-[#171300] shadow-[0_0_24px_#fff4cf55]"
-                          : "border-[#1d2f27] bg-[#050b09] text-[#eef5ef] hover:border-[#c8ff4d]"
-                    }`}
+                    onClick={() => payMutation.mutate(pendingBooking.id)}
+                    disabled={bookingBusy}
+                    className="w-full rounded-full bg-[#c8ff4d] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#0a1400] hover:brightness-95 cursor-pointer disabled:opacity-50"
                   >
-                    <div className="text-lg font-bold">
-                      {String(slot.hour).padStart(2, "0")}:00
-                    </div>
-                    <div
-                      className={`text-xs mt-1 ${
-                        isSelected ? "text-[#5c5326]" : "text-[#8da397]"
+                    {payMutation.isPending ? "Starting..." : "Pay now"}
+                  </button>
+                  <Link
+                    href="/dashboard/player"
+                    className="w-full text-center rounded-full border border-[#1d2f27] px-4 py-2 text-xs font-semibold text-[#eef5ef] hover:border-[#c8ff4d]"
+                  >
+                    My bookings
+                  </Link>
+                </>
+              }
+            >
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#c8ff4d]">
+                Slot held · Pending payment
+              </p>
+              <p className="mt-1 text-sm font-medium text-[#eef5ef]">
+                {actionSuccess}
+              </p>
+            </MatchTicketCard>
+          )}
+
+          {!date || slotsQuery.isLoading ? (
+            <LoadingState message="Checking available slots..." />
+          ) : slotsQuery.error ? (
+            <ErrorState
+              message={
+                slotsQuery.error instanceof ApiError
+                  ? slotsQuery.error.message
+                  : "Could not load slots."
+              }
+              onRetry={() => slotsQuery.refetch()}
+            />
+          ) : slots.length === 0 ? (
+            <EmptyState
+              title="No slots available"
+              description="This turf has no opening hours configured for this day."
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {slots.map((slot) => {
+                  const isSelected = selectedHour === slot.hour;
+                  return (
+                    <button
+                      key={slot.hour}
+                      type="button"
+                      disabled={!slot.available}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedHour(slot.hour)}
+                      className={`rounded-2xl border p-4 text-left backdrop-blur-sm transition cursor-pointer ${
+                        !slot.available
+                          ? "border-[#1d2f27] bg-[#050b09]/50 opacity-35 line-through cursor-not-allowed"
+                          : isSelected
+                            ? "border-[#fff4cf] bg-[#fff4cf] text-[#171300] shadow-[0_0_28px_#fff4cf77]"
+                            : "border-[#1d2f27] bg-[#050b09]/80 text-[#eef5ef] hover:border-[#c8ff4d]"
                       }`}
                     >
-                      {slot.available ? formatMoney(slot.price) : slot.status || "Booked"}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                      <div className="text-lg font-bold">
+                        {String(slot.hour).padStart(2, "0")}:00
+                      </div>
+                      <div
+                        className={`text-xs mt-1 ${
+                          isSelected ? "text-[#5c5326]" : "text-[#8da397]"
+                        }`}
+                      >
+                        {slot.available
+                          ? formatMoney(slot.price)
+                          : slot.status || "Booked"}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div className="pt-4 border-t border-[#1d2f27] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <p className="text-sm text-[#8da397]">
-                {selectedHour === null
-                  ? "Select a free hour to reserve your slot."
-                  : `${date} · ${formatHourRange(selectedHour)} · ${formatMoney(turf.price_per_hour)}`}
-              </p>
-              <button
-                type="button"
-                disabled={selectedHour === null || bookingBusy}
-                onClick={() => {
-                  if (selectedHour !== null) bookMutation.mutate(selectedHour);
-                }}
-                className="rounded-full bg-[#c8ff4d] px-7 py-3 text-sm font-bold text-[#0a1400] hover:brightness-95 transition disabled:opacity-35 cursor-pointer"
+              <div className="pt-4 border-t border-dashed border-[#1d2f27] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <p className="text-sm text-[#eef5ef]">
+                  {selectedHour === null
+                    ? "Select a free hour to reserve your slot."
+                    : `${date} · ${formatHourRange(selectedHour)} · ${formatMoney(turf.price_per_hour)}`}
+                </p>
+                <button
+                  type="button"
+                  disabled={selectedHour === null || bookingBusy}
+                  onClick={() => {
+                    if (selectedHour !== null)
+                      bookMutation.mutate(selectedHour);
+                  }}
+                  className="rounded-full bg-[#c8ff4d] px-8 py-3 text-sm font-bold text-[#0a1400] hover:brightness-95 transition disabled:opacity-35 cursor-pointer"
+                >
+                  {bookMutation.isPending ? "Reserving..." : "Book this slot"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Facilities to check + Booking Rules */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-6 sm:p-7">
+          <h2
+            className="text-2xl uppercase text-[#eef5ef]"
+            style={{ fontFamily: "Anton, sans-serif" }}
+          >
+            Facilities to confirm
+          </h2>
+          <p className="mt-1 text-xs text-[#8da397]">
+            Confirm these directly against this turf&apos;s description above.
+          </p>
+          <ul className="mt-4 space-y-2.5 text-sm text-[#eef5ef]/90">
+            {FACILITIES_CHECKLIST.map((item) => (
+              <li
+                key={item}
+                className="flex items-center gap-3 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5"
               >
-                {bookingBusy ? "Reserving..." : "Book this slot"}
-              </button>
-            </div>
-          </>
+                <span className="h-2 w-2 rounded-full bg-[#c8ff4d] shrink-0" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-6 sm:p-7">
+          <h2
+            className="text-2xl uppercase text-[#eef5ef]"
+            style={{ fontFamily: "Anton, sans-serif" }}
+          >
+            Booking rules
+          </h2>
+          <ul className="mt-4 space-y-2.5 text-sm text-[#8da397]">
+            {RULES_LIST.map((rule) => (
+              <li
+                key={rule}
+                className="flex items-start gap-3 border-b border-[#1d2f27]/70 pb-2.5 last:border-b-0 last:pb-0"
+              >
+                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#fff4cf] shrink-0" />
+                <span>{rule}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {/* Similar Turfs */}
+      <section className="space-y-4">
+        <PitchDivider label={`More in ${turf.area}`} />
+        <h2
+          className="text-3xl uppercase text-[#eef5ef]"
+          style={{ fontFamily: "Anton, sans-serif" }}
+        >
+          Similar turfs nearby
+        </h2>
+
+        {similarQuery.isLoading ? (
+          <LoadingState message="Finding nearby turfs..." />
+        ) : similarQuery.error ? (
+          <ErrorState
+            message="Could not load similar turfs."
+            onRetry={() => similarQuery.refetch()}
+          />
+        ) : similarTurfs.length === 0 ? (
+          <EmptyState
+            title="No other turfs in this area yet"
+            description="Browse all areas to compare other football grounds."
+            action={
+              <Link
+                href="/turfs"
+                className="inline-block rounded-full bg-[#c8ff4d] px-5 py-2 text-sm font-bold text-[#0a1400]"
+              >
+                Browse all turfs
+              </Link>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {similarTurfs.map((item) => (
+              <Link
+                key={item.id}
+                href={`/turfs/${item.id}`}
+                className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5 hover:border-[#c8ff4d] transition-colors flex flex-col gap-2"
+              >
+                <p
+                  className="text-2xl uppercase text-[#c8ff4d]"
+                  style={{ fontFamily: "Anton, sans-serif" }}
+                >
+                  {item.name}
+                </p>
+                <p className="text-sm text-[#8da397]">
+                  {item.area} · {item.size}
+                </p>
+                <p className="scoreboard-num text-xl text-[#eef5ef] mt-2">
+                  {formatMoney(item.price_per_hour)}
+                  <span className="font-sans text-xs font-normal text-[#8da397] ml-1">
+                    /hr
+                  </span>
+                </p>
+              </Link>
+            ))}
+          </div>
         )}
       </section>
     </div>

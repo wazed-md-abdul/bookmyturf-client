@@ -8,6 +8,8 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney, getDashboardPath } from "@/lib/auth";
 import { queryKeys } from "@/lib/queryKeys";
 import type { AdminStats, PaymentRecord, Role, User } from "@/lib/types";
+import { DashboardShell } from "@/components/DashboardShell";
+import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -101,7 +103,11 @@ export function AdminDashboardClient() {
     }
     return (
       <ErrorState
-        message={meQuery.error instanceof ApiError ? meQuery.error.message : "Could not load admin dashboard."}
+        message={
+          meQuery.error instanceof ApiError
+            ? meQuery.error.message
+            : "Could not load admin dashboard."
+        }
         onRetry={() => meQuery.refetch()}
       />
     );
@@ -128,7 +134,11 @@ export function AdminDashboardClient() {
   if (queryError) {
     return (
       <ErrorState
-        message={queryError instanceof ApiError ? queryError.message : "Could not load admin data."}
+        message={
+          queryError instanceof ApiError
+            ? queryError.message
+            : "Could not load admin data."
+        }
         onRetry={() => {
           void statsQuery.refetch();
           void usersQuery.refetch();
@@ -143,46 +153,42 @@ export function AdminDashboardClient() {
   const payments = paymentsQuery.data?.payments ?? [];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1
-          className="text-4xl sm:text-5xl uppercase text-[#eef5ef]"
-          style={{ fontFamily: "Anton, sans-serif" }}
-        >
-          Admin <span className="text-[#c8ff4d]">Dashboard</span>
-        </h1>
-        <p className="mt-1 text-sm text-[#8da397]">
-          Manage user roles, block accounts, and review verified payments.
-        </p>
-      </div>
-
-      {/* Stats */}
+    <DashboardShell
+      role="admin"
+      userName={me?.name}
+      title="Admin"
+      accent="Control"
+      subtitle="Manage user roles, block accounts, and audit verified payments."
+      items={[
+        { id: "stats", label: "Overview", href: "#admin-stats" },
+        { id: "users", label: "Users", href: "#admin-users" },
+        { id: "payments", label: "Payments", href: "#admin-payments" },
+      ]}
+    >
+      {/* Scoreboard Stats */}
       {stats && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5">
-            <p className="text-xs uppercase text-[#8da397]">Users</p>
-            <p className="mt-2 text-3xl font-bold text-[#eef5ef]">{stats.totalUsers}</p>
-            <p className="text-xs text-[#8da397] mt-1">
-              {stats.totalOwners} owners · {stats.blockedUsers} blocked
-            </p>
-          </div>
-          <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5">
-            <p className="text-xs uppercase text-[#8da397]">Turfs</p>
-            <p className="mt-2 text-3xl font-bold text-[#eef5ef]">{stats.totalTurfs}</p>
-          </div>
-          <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5">
-            <p className="text-xs uppercase text-[#8da397]">Bookings</p>
-            <p className="mt-2 text-3xl font-bold text-[#c8ff4d]">{stats.totalBookings}</p>
-            <p className="text-xs text-[#8da397] mt-1">{stats.activeBookings} active</p>
-          </div>
-          <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5">
-            <p className="text-xs uppercase text-[#8da397]">Verified Revenue</p>
-            <p className="mt-2 text-3xl font-bold text-[#fff4cf]">
-              {formatMoney(stats.totalRevenue)}
-            </p>
-            <p className="text-xs text-[#8da397] mt-1">{stats.paidPayments} paid</p>
-          </div>
-        </div>
+        <section id="admin-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <ScoreboardStat
+            label="Users"
+            value={stats.totalUsers}
+            sublabel={`${stats.totalOwners} owners · ${stats.blockedUsers} blocked`}
+            tone="chalk"
+          />
+          <ScoreboardStat label="Turfs" value={stats.totalTurfs} tone="chalk" />
+          <ScoreboardStat
+            label="Bookings"
+            value={stats.totalBookings}
+            sublabel={`${stats.activeBookings} active`}
+            tone="lime"
+          />
+          <ScoreboardStat
+            label="Verified Revenue"
+            value={stats.totalRevenue}
+            prefix="৳"
+            sublabel={`${stats.paidPayments} paid`}
+            tone="flood"
+          />
+        </section>
       )}
 
       {actionMessage && (
@@ -191,13 +197,13 @@ export function AdminDashboardClient() {
         </div>
       )}
       {actionError && (
-        <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+        <div className="rounded-xl border border-red-400/35 bg-[#120b0b] px-4 py-3 text-sm text-red-200">
           {actionError}
         </div>
       )}
 
       {/* Users Table */}
-      <section className="space-y-4">
+      <section id="admin-users" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2
             className="text-2xl uppercase text-[#eef5ef]"
@@ -211,12 +217,12 @@ export function AdminDashboardClient() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name or email..."
-              className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+              className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3.5 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
             />
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+              className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3.5 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
             >
               <option value="">All roles</option>
               <option value="player">player</option>
@@ -229,11 +235,14 @@ export function AdminDashboardClient() {
         {usersQuery.isLoading ? (
           <LoadingState message="Loading users..." />
         ) : users.length === 0 ? (
-          <EmptyState title="No users found" description="Try a different search or role filter." />
+          <EmptyState
+            title="No users found"
+            description="Try a different search or role filter."
+          />
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
-            <table className="w-full text-left text-sm min-w-[680px]">
-              <thead className="border-b border-[#1d2f27] text-xs uppercase text-[#8da397]">
+            <table className="w-full text-left text-sm min-w-[660px]">
+              <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
                 <tr>
                   <th className="p-4">User</th>
                   <th className="p-4">Role</th>
@@ -246,10 +255,11 @@ export function AdminDashboardClient() {
                   const isSelf = me?.id === u.id;
                   const isBusy = busyId === u.id;
                   return (
-                    <tr key={u.id}>
+                    <tr key={u.id} className="hover:bg-[#10201a]/40 transition-colors">
                       <td className="p-4">
-                        <div className="font-medium text-[#eef5ef]">
-                          {u.name} {isSelf && <span className="text-xs text-[#c8ff4d]">(you)</span>}
+                        <div className="font-semibold text-[#eef5ef]">
+                          {u.name}{" "}
+                          {isSelf && <span className="text-xs text-[#c8ff4d]">(you)</span>}
                         </div>
                         <div className="text-xs text-[#8da397]">{u.email}</div>
                       </td>
@@ -301,24 +311,24 @@ export function AdminDashboardClient() {
         )}
       </section>
 
-      {/* Payments Table */}
-      <section className="space-y-4">
+      {/* Payments Ledger */}
+      <section id="admin-payments" className="space-y-4">
         <h2
           className="text-2xl uppercase text-[#eef5ef]"
           style={{ fontFamily: "Anton, sans-serif" }}
         >
-          All Payments
+          Verified Payments Ledger
         </h2>
 
         {payments.length === 0 ? (
           <EmptyState
             title="No payments yet"
-            description="Online payments will show up here once players start paying."
+            description="Online payments will appear here once players start paying."
           />
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
             <table className="w-full text-left text-sm min-w-[740px]">
-              <thead className="border-b border-[#1d2f27] text-xs uppercase text-[#8da397]">
+              <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
                 <tr>
                   <th className="p-4">Tran ID</th>
                   <th className="p-4">Player</th>
@@ -330,7 +340,7 @@ export function AdminDashboardClient() {
               </thead>
               <tbody className="divide-y divide-[#1d2f27]/70">
                 {payments.map((p) => (
-                  <tr key={p.id}>
+                  <tr key={p.id} className="hover:bg-[#10201a]/40 transition-colors">
                     <td className="p-4 font-mono text-xs text-[#eef5ef]">{p.tran_id}</td>
                     <td className="p-4">
                       <div className="text-[#eef5ef]">{p.player_name}</div>
@@ -339,7 +349,9 @@ export function AdminDashboardClient() {
                     <td className="p-4 text-[#eef5ef]">
                       {p.turf_name} · {p.booking_date} ({formatHourRange(p.booking_hour)})
                     </td>
-                    <td className="p-4 text-[#eef5ef]">{formatMoney(p.amount)}</td>
+                    <td className="p-4 font-semibold text-[#fff4cf]">
+                      {formatMoney(p.amount)}
+                    </td>
                     <td className="p-4">
                       <StatusBadge status={p.status} />
                     </td>
@@ -353,6 +365,6 @@ export function AdminDashboardClient() {
           </div>
         )}
       </section>
-    </div>
+    </DashboardShell>
   );
 }

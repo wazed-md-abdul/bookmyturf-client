@@ -1,23 +1,44 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/auth";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Pagination, Turf } from "@/lib/types";
+import { PitchDivider } from "@/components/PitchDivider";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 
+const CHECKLIST_NOTES = [
+  ["Floodlights", "Check LED brightness and evening backup in each turf description."],
+  ["Parking & access", "Verify bike/car parking and nearest main road before kickoff."],
+  ["10-minute hold", "Unpaid Pending slots expire automatically after 10 minutes."],
+] as const;
+
 export function TurfsListClient() {
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [area, setArea] = useState("");
-  const [size, setSize] = useState("");
+  const searchParams = useSearchParams();
+  const initialArea = searchParams.get("area") ?? "";
+  const initialSize = searchParams.get("size") ?? "";
+  const initialSearch = searchParams.get("search") ?? "";
+  const hintDate = searchParams.get("date") ?? "";
+  const hintHour = searchParams.get("hour") ?? "";
+
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch);
+  const [area, setArea] = useState(initialArea);
+  const [size, setSize] = useState(initialSize);
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
 
-  const filters = { search: search.trim(), area: area.trim(), size, sort, page };
+  const filters = {
+    search: search.trim(),
+    area: area.trim(),
+    size,
+    sort,
+    page,
+  };
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: queryKeys.turfs.list(filters),
@@ -59,45 +80,76 @@ export function TurfsListClient() {
     setPage(1);
   }
 
+  function buildTurfHref(turfId: number): string {
+    const params = new URLSearchParams();
+    if (hintDate) params.set("date", hintDate);
+    if (hintHour) params.set("hour", hintHour);
+    const qs = params.toString();
+    return qs ? `/turfs/${turfId}?${qs}` : `/turfs/${turfId}`;
+  }
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-8 page-enter">
+      {/* Header */}
+      <div className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-6 sm:p-8 stadium-grid flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d]">
+            Ground Directory
+          </p>
           <h1
-            className="text-4xl sm:text-5xl uppercase text-[#eef5ef]"
+            className="text-4xl sm:text-5xl uppercase text-[#eef5ef] mt-1"
             style={{ fontFamily: "Anton, sans-serif" }}
           >
             Football <span className="text-[#c8ff4d]">Turfs</span>
           </h1>
-          <p className="mt-2 text-sm text-[#8da397]">
-            Browse grounds, filter by area or pitch size, and pick your hour.
+          <p className="mt-2 text-sm text-[#8da397] max-w-xl">
+            Filter by area, pitch format, or price — then open any turf to pick
+            a live hourly slot under the lights.
           </p>
+          {(hintDate || hintHour) && (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#fff4cf]/35 bg-[#fff4cf]/10 px-3 py-1 text-xs font-semibold text-[#fff4cf]">
+              Carrying preference:
+              {hintDate ? ` ${hintDate}` : ""}
+              {hintHour ? ` · ${String(hintHour).padStart(2, "0")}:00` : ""}
+            </p>
+          )}
         </div>
-        <p className="text-sm text-[#8da397]">
-          {pagination.total} {pagination.total === 1 ? "turf" : "turfs"} found
-          {isFetching && !isLoading ? " · Updating..." : ""}
-        </p>
+
+        <div className="text-left sm:text-right">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8da397]">
+            Results
+          </p>
+          <p className="scoreboard-num text-4xl text-[#c8ff4d] leading-none mt-1">
+            {pagination.total}
+          </p>
+          {isFetching && !isLoading && (
+            <p className="text-xs text-[#8da397] mt-1">Updating...</p>
+          )}
+        </div>
       </div>
 
-      {/* Filters */}
+      {/* Filters Console */}
       <div className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-4 sm:p-5 space-y-4">
-        <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex flex-col sm:flex-row gap-3"
+        >
           <input
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by turf name, area, or description..."
-            className="flex-1 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] placeholder:text-[#8da397]/60 focus:border-[#c8ff4d] focus:outline-none"
+            className="flex-1 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-3 text-sm text-[#eef5ef] placeholder:text-[#8da397]/60 focus:border-[#c8ff4d] focus:outline-none"
           />
           <button
             type="submit"
-            className="rounded-full bg-[#c8ff4d] px-6 py-2.5 text-sm font-bold text-[#0a1400] hover:brightness-95 cursor-pointer"
+            className="rounded-full bg-[#c8ff4d] px-7 py-3 text-sm font-bold text-[#0a1400] hover:brightness-95 transition cursor-pointer"
           >
             Search
           </button>
         </form>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <input
             type="text"
             value={area}
@@ -106,7 +158,7 @@ export function TurfsListClient() {
               setPage(1);
             }}
             placeholder="Area (e.g. Mirpur)"
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3 py-2 text-sm text-[#eef5ef] placeholder:text-[#8da397]/60 focus:border-[#c8ff4d] focus:outline-none"
+            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3.5 py-2.5 text-sm text-[#eef5ef] placeholder:text-[#8da397]/60 focus:border-[#c8ff4d] focus:outline-none"
           />
 
           <select
@@ -115,7 +167,7 @@ export function TurfsListClient() {
               setSize(e.target.value);
               setPage(1);
             }}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3.5 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
           >
             <option value="">All sizes</option>
             <option value="5-a-side">5-a-side</option>
@@ -132,7 +184,7 @@ export function TurfsListClient() {
               setSort(e.target.value);
               setPage(1);
             }}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3.5 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
           >
             <option value="newest">Newest first</option>
             <option value="price_asc">Price: low to high</option>
@@ -144,30 +196,32 @@ export function TurfsListClient() {
           <button
             type="button"
             onClick={handleReset}
-            className="rounded-xl border border-[#1d2f27] px-3 py-2 text-sm text-[#8da397] hover:border-[#c8ff4d] hover:text-[#eef5ef] cursor-pointer"
+            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3.5 py-2.5 text-sm font-medium text-[#8da397] hover:border-[#c8ff4d] hover:text-[#eef5ef] transition cursor-pointer"
           >
             Clear filters
           </button>
         </div>
       </div>
 
-      {/* States */}
+      {/* Turf Cards */}
       {isLoading ? (
         <LoadingState message="Loading football turfs..." />
       ) : error ? (
         <ErrorState
-          message={error instanceof ApiError ? error.message : "Could not load turfs."}
+          message={
+            error instanceof ApiError ? error.message : "Could not load turfs."
+          }
           onRetry={() => refetch()}
         />
       ) : turfs.length === 0 ? (
         <EmptyState
           title="No turfs found"
-          description="Try clearing your filters or searching a different area."
+          description="Try clearing your filters or searching a different neighborhood."
           action={
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-full bg-[#c8ff4d] px-5 py-2 text-sm font-bold text-[#0a1400] cursor-pointer"
+              className="rounded-full bg-[#c8ff4d] px-6 py-2.5 text-sm font-bold text-[#0a1400] cursor-pointer"
             >
               Show all turfs
             </button>
@@ -179,7 +233,7 @@ export function TurfsListClient() {
             {turfs.map((turf) => (
               <Link
                 key={turf.id}
-                href={`/turfs/${turf.id}`}
+                href={buildTurfHref(turf.id)}
                 className="group rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5 hover:border-[#c8ff4d] hover:-translate-y-1 transition-all flex flex-col"
               >
                 {turf.image_url ? (
@@ -199,26 +253,38 @@ export function TurfsListClient() {
                   />
                 )}
 
-                <h2
-                  className="text-2xl uppercase text-[#c8ff4d]"
-                  style={{ fontFamily: "Anton, sans-serif" }}
-                >
-                  {turf.name}
-                </h2>
+                <div className="flex items-start justify-between gap-2">
+                  <h2
+                    className="text-2xl uppercase text-[#c8ff4d]"
+                    style={{ fontFamily: "Anton, sans-serif" }}
+                  >
+                    {turf.name}
+                  </h2>
+                  <span className="shrink-0 rounded-md border border-[#1d2f27] bg-[#050b09] px-2 py-0.5 text-[11px] font-bold uppercase text-[#fff4cf]">
+                    {turf.size}
+                  </span>
+                </div>
+
                 <p className="mt-1 text-sm text-[#8da397]">
-                  {turf.area} · {turf.size}
-                </p>
-                <p className="mt-1 text-xs text-[#8da397]">
-                  Open {String(turf.open_hour).padStart(2, "0")}:00 –{" "}
+                  {turf.area} · Open{" "}
+                  {String(turf.open_hour).padStart(2, "0")}:00 –{" "}
                   {String(turf.close_hour).padStart(2, "0")}:00
                 </p>
 
-                <div className="mt-auto pt-4 flex items-center justify-between border-t border-[#1d2f27]/70">
-                  <span className="font-bold text-[#eef5ef]">
+                {turf.description && (
+                  <p className="mt-2 text-xs text-[#8da397]/90 line-clamp-2">
+                    {turf.description}
+                  </p>
+                )}
+
+                <div className="mt-auto pt-4 flex items-center justify-between border-t border-dashed border-[#1d2f27]">
+                  <span className="scoreboard-num text-2xl text-[#eef5ef]">
                     {formatMoney(turf.price_per_hour)}
-                    <span className="text-xs font-normal text-[#8da397]">/hr</span>
+                    <span className="font-sans text-xs font-normal text-[#8da397] ml-1">
+                      /hr
+                    </span>
                   </span>
-                  <span className="text-sm font-semibold text-[#c8ff4d] group-hover:translate-x-1 transition-transform">
+                  <span className="text-sm font-bold text-[#c8ff4d] group-hover:translate-x-1 transition-transform">
                     View slots →
                   </span>
                 </div>
@@ -232,18 +298,19 @@ export function TurfsListClient() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="rounded-full border border-[#1d2f27] px-4 py-2 text-sm text-[#eef5ef] disabled:opacity-40 hover:border-[#c8ff4d] cursor-pointer"
+                className="rounded-full border border-[#1d2f27] bg-[#0c1713] px-5 py-2 text-sm font-semibold text-[#eef5ef] disabled:opacity-40 hover:border-[#c8ff4d] cursor-pointer"
               >
                 Previous
               </button>
               <span className="text-sm text-[#8da397]">
-                Page {pagination.page} of {pagination.totalPages}
+                Page <strong className="text-[#eef5ef]">{pagination.page}</strong>{" "}
+                of {pagination.totalPages}
               </span>
               <button
                 type="button"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-full border border-[#1d2f27] px-4 py-2 text-sm text-[#eef5ef] disabled:opacity-40 hover:border-[#c8ff4d] cursor-pointer"
+                className="rounded-full border border-[#1d2f27] bg-[#0c1713] px-5 py-2 text-sm font-semibold text-[#eef5ef] disabled:opacity-40 hover:border-[#c8ff4d] cursor-pointer"
               >
                 Next
               </button>
@@ -251,6 +318,25 @@ export function TurfsListClient() {
           )}
         </>
       )}
+
+      {/* Honest Match-day & Rules Footer Strip */}
+      <PitchDivider label="Before you book" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {CHECKLIST_NOTES.map(([title, text]) => (
+          <div
+            key={title}
+            className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5"
+          >
+            <p
+              className="text-xl uppercase text-[#c8ff4d]"
+              style={{ fontFamily: "Anton, sans-serif" }}
+            >
+              {title}
+            </p>
+            <p className="mt-2 text-sm text-[#8da397]">{text}</p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
