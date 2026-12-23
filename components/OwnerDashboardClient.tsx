@@ -49,7 +49,43 @@ const EMPTY_FORM = {
   open_hour: "6",
   close_hour: "23",
   description: "",
+  location_address: "",
+  latitude: "",
+  longitude: "",
 };
+
+/**
+ * Extract latitude & longitude from a pasted Google Maps link or "lat, lng" string.
+ */
+function parseLatLng(input: string): { lat: string; lng: string } | null {
+  const text = input.trim();
+  if (!text) return null;
+
+  const patterns = [
+    /@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|ll|destination)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/,
+  ];
+
+  for (const re of patterns) {
+    const match = text.match(re);
+    if (!match) continue;
+    const lat = Number(match[1]);
+    const lng = Number(match[2]);
+    if (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180
+    ) {
+      return { lat: lat.toFixed(6), lng: lng.toFixed(6) };
+    }
+  }
+  return null;
+}
 
 interface QueuedPhoto {
   id: string;
@@ -65,6 +101,9 @@ interface TurfPayload {
   open_hour: number;
   close_hour: number;
   description: string;
+  location_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export function OwnerDashboardClient() {
@@ -82,6 +121,8 @@ export function OwnerDashboardClient() {
   const [photosTarget, setPhotosTarget] = useState<Turf | null>(null);
   const [queuedPhotos, setQueuedPhotos] = useState<QueuedPhoto[]>([]);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [mapPaste, setMapPaste] = useState("");
+  const [locating, setLocating] = useState(false);
   const turfPhotosInputRef = useRef<HTMLInputElement | null>(null);
 
   const [reqType, setReqType] = useState<FeatureRequestType>("turf");
@@ -243,8 +284,36 @@ export function OwnerDashboardClient() {
     });
   }
 
+  function handleUseCurrentLocation() {
+    if (!("geolocation" in navigator)) {
+      setActionError("Your browser does not support location detection.");
+      return;
+    }
+    setActionError(null);
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((f) => ({
+          ...f,
+          latitude: pos.coords.latitude.toFixed(6),
+          longitude: pos.coords.longitude.toFixed(6),
+        }));
+        setActionMessage("Current coordinates added!");
+        setLocating(false);
+      },
+      () => {
+        setActionError(
+          "Could not get your current location. You can paste a Google Maps link or enter coordinates manually."
+        );
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
   function startEdit(turf: Turf) {
     clearQueuedPhotos();
+    setMapPaste("");
     setEditingId(turf.id);
     setForm({
       name: turf.name,
@@ -254,6 +323,15 @@ export function OwnerDashboardClient() {
       open_hour: String(turf.open_hour),
       close_hour: String(turf.close_hour),
       description: turf.description || "",
+      location_address: turf.location_address || "",
+      latitude:
+        turf.latitude !== null && turf.latitude !== undefined
+          ? String(turf.latitude)
+          : "",
+      longitude:
+        turf.longitude !== null && turf.longitude !== undefined
+          ? String(turf.longitude)
+          : "",
     });
     setActionError(null);
     setActionMessage(null);
@@ -263,6 +341,7 @@ export function OwnerDashboardClient() {
   function resetForm() {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setMapPaste("");
     clearQueuedPhotos();
   }
 
@@ -400,6 +479,8 @@ export function OwnerDashboardClient() {
 
   function handleSaveTurf(e: FormEvent) {
     e.preventDefault();
+    const latTrim = form.latitude.trim();
+    const lngTrim = form.longitude.trim();
     const payload: TurfPayload = {
       name: form.name,
       area: form.area,
@@ -408,6 +489,9 @@ export function OwnerDashboardClient() {
       open_hour: Number(form.open_hour),
       close_hour: Number(form.close_hour),
       description: form.description,
+      location_address: form.location_address.trim() || null,
+      latitude: latTrim === "" ? null : Number(latTrim),
+      longitude: lngTrim === "" ? null : Number(lngTrim),
     };
     saveTurfMutation.mutate({
       id: editingId,
@@ -619,6 +703,91 @@ export function OwnerDashboardClient() {
               onChange={(e) => setForm((f) => ({ ...f, close_hour: e.target.value }))}
             />
           </div>
+          <div className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Label htmlFor="turf-address">Location & map coordinates (optional)</Label>
+                <p className="text-xs text-[#8da397] mt-1">
+                  Paste a Google Maps link, tap &ldquo;Use my current location&rdquo;, or
+                  enter latitude &amp; longitude directly.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={locating}
+                onClick={handleUseCurrentLocation}
+              >
+                {locating ? "Locating..." : "Use my current location"}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="sm:col-span-2 space-y-1.5">
+                <Label htmlFor="turf-address">Street address / landmark</Label>
+                <Input
+                  id="turf-address"
+                  placeholder="e.g. Road 11, Banani, Dhaka"
+                  value={form.location_address}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, location_address: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="sm:col-span-2 space-y-1.5">
+                <Label htmlFor="turf-map-paste">Paste Google Maps link or lat, lng</Label>
+                <Input
+                  id="turf-map-paste"
+                  placeholder="https://maps.google.com/... or 23.7937, 90.4066"
+                  value={mapPaste}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setMapPaste(value);
+                    const coords = parseLatLng(value);
+                    if (coords) {
+                      setForm((f) => ({
+                        ...f,
+                        latitude: coords.lat,
+                        longitude: coords.lng,
+                      }));
+                    }
+                  }}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="turf-lat">Latitude</Label>
+                <Input
+                  id="turf-lat"
+                  type="number"
+                  step="any"
+                  min="-90"
+                  max="90"
+                  placeholder="23.7937"
+                  value={form.latitude}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, latitude: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="turf-lng">Longitude</Label>
+                <Input
+                  id="turf-lng"
+                  type="number"
+                  step="any"
+                  min="-180"
+                  max="180"
+                  placeholder="90.4066"
+                  value={form.longitude}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, longitude: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

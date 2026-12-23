@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FootballCursor } from "@/components/FootballCursor";
 import { QueryProvider } from "@/components/QueryProvider";
+import { SiteNoticeDialog } from "@/components/SiteNoticeDialog";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import "./globals.css";
 
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <QueryProvider>
           <SmoothScrollProvider>
             <FootballCursor />
+            <SiteNoticeDialog />
             {children}
           </SmoothScrollProvider>
         </QueryProvider>

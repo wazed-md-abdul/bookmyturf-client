@@ -557,11 +557,32 @@ export function AdminDashboardClient() {
                   return (
                     <tr key={u.id} className="hover:bg-[#10201a]/40 transition-colors">
                       <td className="p-4">
-                        <div className="font-semibold text-[#eef5ef]">
-                          {u.name}{" "}
-                          {isSelf && <span className="text-xs text-[#c8ff4d]">(you)</span>}
+                        <div className="flex items-center gap-3">
+                          {u.avatar_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={u.avatar_url}
+                              alt={u.name}
+                              className="h-10 w-10 rounded-full object-cover border border-[#1d2f27] shrink-0"
+                            />
+                          ) : (
+                            <div className="h-10 w-10 rounded-full bg-[#162720] border border-[#1d2f27] flex items-center justify-center text-xs font-bold text-[#c8ff4d] shrink-0">
+                              {(u.name || "U")
+                                .trim()
+                                .split(/\s+/)
+                                .slice(0, 2)
+                                .map((part) => part[0]?.toUpperCase() || "")
+                                .join("")}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#eef5ef]">
+                              {u.name}{" "}
+                              {isSelf && <span className="text-xs text-[#c8ff4d]">(you)</span>}
+                            </div>
+                            <div className="text-xs text-[#8da397]">{u.email}</div>
+                          </div>
                         </div>
-                        <div className="text-xs text-[#8da397]">{u.email}</div>
                       </td>
                       <td className="p-4">
                         <Select

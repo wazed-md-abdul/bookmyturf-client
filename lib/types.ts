@@ -48,6 +48,9 @@ export interface Turf {
   close_hour: number;
   description: string;
   image_url: string | null;
+  location_address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   images?: TurfImage[];
   is_featured?: boolean;
   featured_at?: string | null;

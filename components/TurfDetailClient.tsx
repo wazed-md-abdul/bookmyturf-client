@@ -55,6 +55,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
   const [pendingBooking, setPendingBooking] = useState<Booking | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [galleryPaused, setGalleryPaused] = useState(false);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
@@ -85,6 +86,23 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
   });
 
   const turf = turfQuery.data?.turf ?? null;
+
+  const gallery = turf
+    ? turf.images && turf.images.length > 0
+      ? turf.images
+      : turf.image_url
+        ? [{ id: 0, turf_id: turf.id, url: turf.image_url, public_id: "", sort_order: 0, created_at: "" }]
+        : []
+    : [];
+
+  // Auto-cycle through photos when there are 2+ images (pauses while hovering)
+  useEffect(() => {
+    if (gallery.length <= 1 || galleryPaused) return;
+    const timer = window.setInterval(() => {
+      setActivePhotoIndex((prev) => (prev + 1) % gallery.length);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [gallery.length, galleryPaused]);
 
   const slotsQuery = useQuery({
     queryKey: queryKeys.turfs.slots(turfId, date || "pending"),
@@ -215,13 +233,12 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
 
       {/* Match-night Turf Hero */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7">
-        <div className="lg:col-span-2 space-y-3">
+        <div
+          className="lg:col-span-2 space-y-3"
+          onMouseEnter={() => setGalleryPaused(true)}
+          onMouseLeave={() => setGalleryPaused(false)}
+        >
           {(() => {
-            const gallery = turf.images && turf.images.length > 0
-              ? turf.images
-              : turf.image_url
-                ? [{ id: 0, turf_id: turf.id, url: turf.image_url, public_id: "", sort_order: 0, created_at: "" }]
-                : [];
             const currentPhoto = gallery[activePhotoIndex] ?? gallery[0];
 
             if (!currentPhoto) {
@@ -238,12 +255,43 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
 
             return (
               <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={currentPhoto.url}
-                  alt={turf.name}
-                  className="h-64 sm:h-72 w-full rounded-2xl object-cover border border-[#1d2f27]"
-                />
+                <div className="relative h-64 sm:h-72 w-full rounded-2xl overflow-hidden border border-[#1d2f27] bg-[#050b09]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={currentPhoto.url}
+                    alt={turf.name}
+                    className="h-full w-full object-cover"
+                  />
+                  {gallery.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Previous photo"
+                        onClick={() =>
+                          setActivePhotoIndex(
+                            (prev) => (prev - 1 + gallery.length) % gallery.length
+                          )
+                        }
+                        className="absolute left-3 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full border border-[#1d2f27] bg-[#050b09]/85 text-[#eef5ef] text-lg font-bold flex items-center justify-center hover:border-[#c8ff4d] hover:text-[#c8ff4d] cursor-pointer"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next photo"
+                        onClick={() =>
+                          setActivePhotoIndex((prev) => (prev + 1) % gallery.length)
+                        }
+                        className="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full border border-[#1d2f27] bg-[#050b09]/85 text-[#eef5ef] text-lg font-bold flex items-center justify-center hover:border-[#c8ff4d] hover:text-[#c8ff4d] cursor-pointer"
+                      >
+                        ›
+                      </button>
+                      <span className="absolute bottom-3 right-3 rounded-full border border-[#1d2f27] bg-[#050b09]/85 px-2.5 py-0.5 text-[11px] font-bold text-[#eef5ef]">
+                        {activePhotoIndex + 1} / {gallery.length}
+                      </span>
+                    </>
+                  )}
+                </div>
                 {gallery.length > 1 && (
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {gallery.map((img, idx) => (
@@ -536,6 +584,72 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
           )}
         </div>
       </section>
+
+      {/* Location & Map (renders cleanly when coordinates or address are set) */}
+      {(turf.location_address ||
+        (turf.latitude !== null &&
+          turf.latitude !== undefined &&
+          turf.longitude !== null &&
+          turf.longitude !== undefined)) && (
+        <section className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-6 sm:p-7 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d]">
+                Find the ground
+              </p>
+              <h2
+                className="text-2xl uppercase text-[#eef5ef] mt-1"
+                style={{ fontFamily: "Anton, sans-serif" }}
+              >
+                Location
+              </h2>
+              <p className="mt-1 text-sm text-[#c3d3ca]">
+                {turf.location_address || turf.area}
+              </p>
+            </div>
+            {turf.latitude !== null &&
+              turf.latitude !== undefined &&
+              turf.longitude !== null &&
+              turf.longitude !== undefined && (
+                <a
+                  href={`https://www.google.com/maps?q=${turf.latitude},${turf.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#c8ff4d] px-5 text-sm font-bold text-[#081200] hover:bg-[#b8f03d] transition-colors"
+                >
+                  Open in Google Maps →
+                </a>
+              )}
+          </div>
+
+          {turf.latitude !== null &&
+            turf.latitude !== undefined &&
+            turf.longitude !== null &&
+            turf.longitude !== undefined && (() => {
+              const lat = Number(turf.latitude);
+              const lng = Number(turf.longitude);
+              const delta = 0.008;
+              const bbox = `${(lng - delta).toFixed(6)},${(lat - delta).toFixed(6)},${(lng + delta).toFixed(6)},${(lat + delta).toFixed(6)}`;
+              const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${lat},${lng}`;
+              return (
+                <div className="space-y-2">
+                  <div className="overflow-hidden rounded-2xl border border-[#1d2f27] bg-[#050b09]">
+                    <iframe
+                      title={`${turf.name} location map`}
+                      src={mapUrl}
+                      className="h-72 sm:h-80 w-full border-0"
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  </div>
+                  <p className="text-xs text-[#8da397]">
+                    Coordinates: {lat.toFixed(6)}, {lng.toFixed(6)}
+                  </p>
+                </div>
+              );
+            })()}
+        </section>
+      )}
 
       {/* Facilities to check + Booking Rules */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
