@@ -235,7 +235,7 @@ export function OwnerDashboardClient() {
     return (
       <EmptyState
         title="Owner access required"
-        description={`You are signed in as a ${user.role}. Ask an admin to grant owner access.`}
+        description={`You're signed in as a ${user.role}. Ask an admin to switch your account to owner.`}
         action={
           <Link
             href={getDashboardPath(user.role)}

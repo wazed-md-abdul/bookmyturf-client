@@ -8,7 +8,7 @@ export function PitchBackdrop({ lit = false }: { lit?: boolean }) {
         viewBox="0 0 1200 600"
         preserveAspectRatio="xMidYMid slice"
         className={`h-full w-full transition-all duration-700 ${
-          lit ? "opacity-90 brightness-110" : "opacity-65"
+          lit ? "opacity-100 brightness-110" : "opacity-85"
         }`}
       >
         <defs>
@@ -34,27 +34,10 @@ export function PitchBackdrop({ lit = false }: { lit?: boolean }) {
             <stop offset="100%" stopColor="#050b09" stopOpacity="0.72" />
           </radialGradient>
 
-          {/* 3D football shading */}
-          <radialGradient id="ball-shade" cx="38%" cy="34%" r="65%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="55%" stopColor="#e6eee8" />
-            <stop offset="85%" stopColor="#a7b4ac" />
-            <stop offset="100%" stopColor="#5b6760" />
-          </radialGradient>
-
-          {/* Ball clip so side panels wrap cleanly */}
+          {/* Ball clip for flat icon panels */}
           <clipPath id="ball-clip">
-            <circle cx="600" cy="300" r="46" />
+            <circle cx="600" cy="300" r="44" />
           </clipPath>
-
-          {/* Soft glow filter for the ball */}
-          <filter id="ball-glow" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="10" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
         {/* Grass base */}
@@ -109,60 +92,41 @@ export function PitchBackdrop({ lit = false }: { lit?: boolean }) {
         {/* Floodlight radial vignette */}
         <rect width="1200" height="600" fill="url(#center-glow)" />
 
-        {/* Ground shadow under the football */}
-        <ellipse
-          cx="600"
-          cy="346"
-          rx="44"
-          ry="13"
-          fill="#030805"
-          opacity="0.65"
-        />
-
-        {/* Classic football centered on the spot */}
-        <g filter="url(#ball-glow)">
+        {/* Crisp bright pure-white flat football icon */}
+        <g>
           <circle
             cx="600"
             cy="300"
-            r="46"
-            fill="url(#ball-shade)"
-            stroke="#eef5ef"
-            strokeOpacity="0.55"
-            strokeWidth="1.5"
+            r="44"
+            fill="#07150e"
+            fillOpacity="0.25"
+            stroke="#ffffff"
+            strokeOpacity="1"
+            strokeWidth="3.5"
           />
 
-          <g clipPath="url(#ball-clip)" fill="#111815" stroke="#1b2621" strokeWidth="1.8">
-            {/* Seam lines from center pentagon */}
-            <g fill="none" stroke="#1e2a25" strokeOpacity="0.78" strokeWidth="2.1">
-              <line x1="600" y1="283" x2="600" y2="254" />
-              <line x1="616" y1="295" x2="646" y2="281" />
-              <line x1="610" y1="314" x2="634" y2="338" />
-              <line x1="590" y1="314" x2="566" y2="338" />
-              <line x1="584" y1="295" x2="554" y2="281" />
-            </g>
-
+          <g
+            clipPath="url(#ball-clip)"
+            fill="none"
+            stroke="#ffffff"
+            strokeOpacity="0.95"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             {/* Center pentagon */}
-            <polygon points="600,283 616,295 610,314 590,314 584,295" />
-
-            {/* Outer wrapping pentagons */}
-            <polygon points="600,256 614,248 626,258 618,269 600,264" />
-            <polygon points="600,256 586,248 574,258 582,269 600,264" />
-            <polygon points="644,280 656,288 652,306 638,300 636,286" />
-            <polygon points="556,280 544,288 548,306 562,300 564,286" />
-            <polygon points="632,334 622,350 606,348 610,332 624,326" />
-            <polygon points="568,334 578,350 594,348 590,332 576,326" />
+            <polygon
+              points="600,282 617,294 611,314 589,314 583,294"
+              fill="#ffffff"
+              fillOpacity="0.95"
+            />
+            {/* Connecting panel lines */}
+            <line x1="600" y1="282" x2="600" y2="256" />
+            <line x1="617" y1="294" x2="643" y2="285" />
+            <line x1="611" y1="314" x2="629" y2="337" />
+            <line x1="589" y1="314" x2="571" y2="337" />
+            <line x1="583" y1="294" x2="557" y2="285" />
           </g>
-
-          {/* Top specular highlight */}
-          <ellipse
-            cx="584"
-            cy="279"
-            rx="16"
-            ry="9"
-            fill="#ffffff"
-            opacity="0.32"
-            transform="rotate(-24 584 279)"
-          />
         </g>
       </svg>
 

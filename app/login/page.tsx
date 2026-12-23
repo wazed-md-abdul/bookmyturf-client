@@ -26,9 +26,9 @@ export default function LoginPage() {
             </h2>
           </div>
           <ul className="relative z-10 space-y-2.5 text-sm text-[#eef5ef]/90">
-            <li>• httpOnly session cookie keeps your login safe from scripts.</li>
-            <li>• Real-time slot locks prevent double bookings.</li>
-            <li>• Track holds, verified payments, and owner approvals.</li>
+            <li>• Your account stays safe every time you sign in.</li>
+            <li>• Once you pick a time, it&apos;s held just for your team.</li>
+            <li>• Check your upcoming games and payments anytime.</li>
           </ul>
         </div>
 

@@ -47,7 +47,7 @@ export function CheckoutResultClient() {
         >
           {isSuccess ? (
             <>
-              Payment <span className="text-[#c8ff4d]">verified</span>
+              Payment <span className="text-[#c8ff4d]">confirmed</span>
             </>
           ) : isFailed ? (
             <>
@@ -62,10 +62,10 @@ export function CheckoutResultClient() {
 
         <p className="mt-3 text-sm text-[#8da397] leading-relaxed">
           {isSuccess
-            ? "The server verified your payment with Stripe. Your booking is now marked Paid and waiting for the turf owner to approve it."
+            ? "Thanks! Your payment went through cleanly. Your booking is now Paid and waiting for the turf owner to confirm your match."
             : isFailed
-              ? "Your payment was cancelled or could not be verified. Any unpaid Pending hold stays reserved for up to 10 minutes before releasing."
-              : "Check your player dashboard for the latest verified status of your booking and payment."}
+              ? "Your payment wasn't completed. If you still want this time, head to your bookings to try again within 10 minutes."
+              : "Check your bookings anytime to see the latest status of your match and payment."}
         </p>
 
         {tranId && (

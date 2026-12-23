@@ -13,8 +13,8 @@ export function Footer() {
             BOOKMY<span className="text-[#c8ff4d]">TURF</span>
           </Link>
           <p className="mt-3 text-sm text-[#8da397] max-w-xs leading-relaxed">
-            Football turfs booked by the hour. Verified payments, clear slot
-            locks, match night under the lights.
+            Book football turfs by the hour in minutes. Easy online payment, no
+            phone calls, no double bookings.
           </p>
         </div>
 
@@ -60,9 +60,9 @@ export function Footer() {
             Booking Rules
           </p>
           <ul className="mt-3 space-y-2 text-sm text-[#8da397]">
-            <li>1-hour slots in each turf&apos;s local time.</li>
-            <li>Unpaid holds expire after 10 minutes.</li>
-            <li>Paid status is verified by the server.</li>
+            <li>1-hour games in local time.</li>
+            <li>Unpaid holds release after 10 minutes.</li>
+            <li>Safe online payments via Stripe.</li>
           </ul>
         </div>
       </div>

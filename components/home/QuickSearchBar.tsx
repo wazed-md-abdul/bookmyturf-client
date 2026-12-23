@@ -66,7 +66,7 @@ export function QuickSearchBar({ areas }: { areas: string[] }) {
             </h2>
           </div>
           <p className="!mt-0 text-xs text-[#8da397]">
-            Area filters the list; date &amp; time carry into the turf page.
+            Pick your area, day, and favorite time to play.
           </p>
         </div>
 

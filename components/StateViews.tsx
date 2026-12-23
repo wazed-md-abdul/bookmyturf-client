@@ -10,7 +10,7 @@ export function LoadingState({ message = "Loading..." }: { message?: string }) {
       </div>
       <p className="mt-4 text-sm font-medium text-[#eef5ef]">{message}</p>
       <p className="mt-1 text-xs uppercase tracking-[0.2em] text-[#8da397]">
-        Warming up the lights
+        Just a moment
       </p>
     </div>
   );

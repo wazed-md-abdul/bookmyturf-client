@@ -28,15 +28,15 @@ gsap.registerPlugin(ScrollTrigger);
 
 const DAYS = ["Today", "Tomorrow", "Day after"] as const;
 const STEPS = [
-  ["01 · Pick", "Choose a turf, a day, and a free hour under the lights."],
-  ["02 · Pay", "Pay online via Stripe. Only the server marks a booking Paid."],
-  ["03 · Play", "The turf owner approves your booking and the pitch is yours."],
+  ["01 · Pick", "Choose a turf, pick a day, and tap a free time."],
+  ["02 · Pay", "Pay safely online by card. Instant confirmation."],
+  ["03 · Play", "The turf owner confirms your game and you're all set."],
 ] as const;
 const FEATURES = [
-  ["No double booking", "PostgreSQL locks every active slot, so two teams never get the same hour."],
-  ["Verified payments", "A booking becomes Paid only after server-side gateway verification."],
-  ["Owner approval", "The turf's owner confirms every paid booking before kickoff."],
-  ["Booking history", "Track pending holds, confirmed matches, and payment status in one place."],
+  ["No double bookings", "Once you book a time, it's yours — no other team can grab it."],
+  ["Safe online payment", "Pay easily with Stripe and know right away when it goes through."],
+  ["Owner confirmation", "The ground owner approves your booking before match time."],
+  ["All games in one spot", "See your upcoming matches, past games, and receipts anytime."],
 ] as const;
 
 function getDateOffset(daysAhead: number): string {
@@ -185,7 +185,7 @@ export default function Home() {
         {/* ── Hero Banner (kept & polished) ── */}
         <header className="wrap hero !py-0 !gap-12 lg:!gap-16 !min-h-[calc(100vh-72px)]">
           <div className="flex flex-col items-start gap-6 sm:gap-8">
-            <h1 data-hero-reveal>
+            <h1 data-hero-reveal className="my-2 ">
               Your hour.
               <br />
               Your pitch.
@@ -199,8 +199,8 @@ export default function Home() {
               Book a football turf by the hour. No phone calls, no double
               bookings. Verified online payment in minutes.
             </p>
-            <div data-hero-reveal className="pt-2 flex flex-wrap gap-3">
-              <Link className="btn !px-8 !py-4 !text-[15px]" href="/turfs">
+            <div data-hero-reveal className="pt-2 mb-5 flex flex-wrap gap-3">
+              <Link className="btn !px-8 !py-4  !text-[15px]" href="/turfs">
                 Find a slot
               </Link>
               <a
@@ -229,16 +229,16 @@ export default function Home() {
         <section className="wrap mb-10" aria-label="Live platform scoreboard">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <ScoreboardStat
-              label="Turfs Listed"
+              label="Turfs Ready"
               value={turfsQuery.isLoading ? "—" : totalTurfs}
-              sublabel="Live grounds in database"
+              sublabel="Grounds open for booking"
               tone="lime"
               animate={!turfsQuery.isLoading}
             />
             <ScoreboardStat
               label="Areas Covered"
               value={turfsQuery.isLoading ? "—" : uniqueAreas.length}
-              sublabel="Neighborhoods you can filter"
+              sublabel="Neighborhoods to play in"
               tone="chalk"
               animate={!turfsQuery.isLoading}
             />
@@ -255,8 +255,8 @@ export default function Home() {
               suffix={minPrice !== null ? "/hr" : ""}
               sublabel={
                 minPrice !== null
-                  ? "Lowest listed hourly rate"
-                  : "Waiting for turf listings"
+                  ? "Lowest price per hour"
+                  : "More grounds coming soon"
               }
               tone="flood"
               animate={!turfsQuery.isLoading && minPrice !== null}
@@ -277,8 +277,7 @@ export default function Home() {
                 <div>
                   <h2 className="!mb-1">Pick your slot</h2>
                   <p className="!mt-0 text-sm text-[#c3d3ca]">
-                    Top {topTurfs.length || 8} live turfs. Tap a ground, choose a
-                    day, and light up a free hour.
+                    Pick a turf below, choose your day, and tap a free time to play.
                   </p>
                 </div>
                 <Link
@@ -320,16 +319,14 @@ export default function Home() {
                             setSelectedTurfId(turf.id);
                             setHour(null);
                           }}
-                          className={`text-left rounded-2xl border p-4 backdrop-blur-sm transition-all cursor-pointer ${
-                            selected
-                              ? "border-[#c8ff4d] bg-[#c8ff4d]/15 shadow-[0_0_24px_#c8ff4d28]"
-                              : "border-[#1d2f27] bg-[#050b09]/78 hover:border-[#c8ff4d]/60"
-                          }`}
+                          className={`text-left rounded-2xl border p-4 backdrop-blur-sm transition-all cursor-pointer ${selected
+                            ? "border-[#c8ff4d] bg-[#c8ff4d]/15 shadow-[0_0_24px_#c8ff4d28]"
+                            : "border-[#1d2f27] bg-[#050b09]/78 hover:border-[#c8ff4d]/60"
+                            }`}
                         >
                           <div
-                            className={`text-lg uppercase truncate ${
-                              selected ? "text-[#c8ff4d]" : "text-[#eef5ef]"
-                            }`}
+                            className={`text-lg uppercase truncate ${selected ? "text-[#c8ff4d]" : "text-[#eef5ef]"
+                              }`}
                             style={{ fontFamily: "Anton, sans-serif" }}
                           >
                             {turf.name}
@@ -404,7 +401,7 @@ export default function Home() {
                       {!activeTurf
                         ? "Choose a turf above"
                         : hour === null
-                          ? `${activeTurf.name} — tap a time to switch on the lights`
+                          ? `${activeTurf.name} — tap any free time to get started`
                           : `${activeTurf.name} · ${DAYS[day]}, ${String(hour).padStart(2, "0")}:00 to ${String(hour + 1).padStart(2, "0")}:00, ${formatMoney(activeTurf.price_per_hour)}`}
                     </span>
                     {activeTurf && (
@@ -428,7 +425,7 @@ export default function Home() {
 
         {/* ── Interactive Pitch Size Picker ── */}
         <section className="wrap">
-          <PitchDivider label="Pitch formats" />
+          <PitchDivider label="Pitch sizes" />
           <PitchSizePicker />
         </section>
 

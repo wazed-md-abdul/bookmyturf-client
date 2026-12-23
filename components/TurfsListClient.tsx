@@ -21,9 +21,9 @@ import {
 } from "@/components/ui/select";
 
 const CHECKLIST_NOTES = [
-  ["Floodlights", "Check LED brightness and evening backup in each turf description."],
-  ["Parking & access", "Verify bike/car parking and nearest main road before kickoff."],
-  ["10-minute hold", "Unpaid Pending slots expire automatically after 10 minutes."],
+  ["Floodlights", "Check the turf details to make sure lights and backup power are included."],
+  ["Parking & location", "See if bike or car parking is available near the entrance."],
+  ["10-minute hold", "We hold your chosen time for 10 minutes while you pay."],
 ] as const;
 
 export function TurfsListClient() {
@@ -103,7 +103,7 @@ export function TurfsListClient() {
       <div className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-6 sm:p-8 stadium-grid flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d]">
-            Ground Directory
+            Find a pitch
           </p>
           <h1
             className="text-4xl sm:text-5xl uppercase text-[#eef5ef] mt-1"
@@ -112,8 +112,8 @@ export function TurfsListClient() {
             Football <span className="text-[#c8ff4d]">Turfs</span>
           </h1>
           <p className="mt-2 text-sm text-[#8da397] max-w-xl">
-            Filter by area, pitch format, or price — then open any turf to pick
-            a live hourly slot under the lights.
+            Filter by area, pitch size, or price — then pick any turf to choose
+            your match time.
           </p>
           {(hintDate || hintHour) && (
             <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#fff4cf]/35 bg-[#fff4cf]/10 px-3 py-1 text-xs font-semibold text-[#fff4cf]">

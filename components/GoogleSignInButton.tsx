@@ -127,7 +127,7 @@ export function GoogleSignInButton({
           client_id: clientId,
           callback: (response) => {
             if (!response.credential) {
-              onErrorRef.current("Google did not return a valid sign-in token.");
+              onErrorRef.current("Google sign-in didn't go through. Please try again.");
               return;
             }
             mutateRef.current(response.credential);

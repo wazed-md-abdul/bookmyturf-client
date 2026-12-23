@@ -26,9 +26,9 @@ export default function RegisterPage() {
             </h2>
           </div>
           <ul className="relative z-10 space-y-2.5 text-sm text-[#eef5ef]/90">
-            <li>• Every new account starts as a player.</li>
-            <li>• Own a ground? Ask the admin to grant owner access.</li>
-            <li>• Cancel your own booking anytime before kickoff.</li>
+            <li>• Sign up in seconds and start booking right away.</li>
+            <li>• Own a turf? Ask our admin team for owner access.</li>
+            <li>• Plans changed? Cancel your booking anytime.</li>
           </ul>
         </div>
 

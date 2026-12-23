@@ -178,7 +178,7 @@ export function AdminDashboardClient() {
       userName={me?.name}
       title="Admin"
       accent="Control"
-      subtitle="Manage user roles, block accounts, and audit verified payments."
+      subtitle="Manage user roles, account access, and payments."
       items={[
         { id: "stats", label: "Overview", href: "#admin-stats" },
         { id: "users", label: "Users", href: "#admin-users" },
@@ -202,7 +202,7 @@ export function AdminDashboardClient() {
             tone="lime"
           />
           <ScoreboardStat
-            label="Verified Revenue"
+            label="Total Revenue"
             value={stats.totalRevenue}
             prefix="৳"
             sublabel={`${stats.paidPayments} paid`}
@@ -342,7 +342,7 @@ export function AdminDashboardClient() {
           className="text-2xl uppercase text-[#eef5ef]"
           style={{ fontFamily: "Anton, sans-serif" }}
         >
-          Verified Payments Ledger
+          Payments History
         </h2>
 
         {payments.length === 0 ? (
@@ -405,8 +405,8 @@ export function AdminDashboardClient() {
             </DialogTitle>
             <DialogDescription>
               {blockTarget?.is_blocked
-                ? `Allow ${blockTarget.name} (${blockTarget.email}) to sign in and use BookMyTurf again.`
-                : `Prevent ${blockTarget?.name} (${blockTarget?.email}) from signing in or calling protected endpoints immediately.`}
+                ? `Let ${blockTarget.name} (${blockTarget.email}) sign in and use BookMyTurf again.`
+                : `Stop ${blockTarget?.name} (${blockTarget?.email}) from signing in until you unblock them.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

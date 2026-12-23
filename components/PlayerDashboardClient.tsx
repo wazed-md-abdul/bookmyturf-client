@@ -151,7 +151,7 @@ export function PlayerDashboardClient() {
       userName={user?.name}
       title="Player"
       accent="Dashboard"
-      subtitle="Track your match tickets, pending holds, and verified payments."
+      subtitle="See all your upcoming games, past matches, and payments."
       items={[
         { id: "stats", label: "Overview", href: "#player-stats" },
         { id: "tickets", label: "Match tickets", href: "#player-tickets" },
@@ -167,14 +167,14 @@ export function PlayerDashboardClient() {
     >
       {paymentQuery === "success" && (
         <div className="rounded-2xl border border-[#c8ff4d]/45 bg-[#c8ff4d]/10 px-5 py-4 text-sm text-[#eef5ef]">
-          <strong>Payment verified!</strong> Your booking is now Paid and waiting
-          for owner approval.{tranId ? ` (Ref: ${tranId})` : ""}
+          <strong>Payment received!</strong> Your booking is now Paid and waiting
+          for the owner to confirm your match.{tranId ? ` (Ref: ${tranId})` : ""}
         </div>
       )}
       {paymentQuery === "failed" && (
         <div className="rounded-2xl border border-red-400/35 bg-[#120b0b] px-5 py-4 text-sm text-red-200">
-          Payment was not completed or could not be verified. Pending holds
-          expire after 10 minutes.{tranId ? ` (Ref: ${tranId})` : ""}
+          Your payment didn&apos;t go through. You can try again within 10 minutes
+          before the time opens back up.{tranId ? ` (Ref: ${tranId})` : ""}
         </div>
       )}
 

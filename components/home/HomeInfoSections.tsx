@@ -30,34 +30,34 @@ const FACILITIES = [
   ["Floodlights", "Check LED brightness and evening power backup in the turf description."],
   ["Parking", "Ask or check whether bike and car parking is available near the entrance."],
   ["Changing room", "Look for notes on washrooms, lockers, and freshening-up space."],
-  ["Drinking water", "Bring bottles anyway, and verify if water coolers are on site."],
+  ["Drinking water", "Bring bottles anyway, and check if water coolers are there."],
   ["Sideline seating", "Useful when squads bring extra substitutes or spectators."],
   ["Surface type", "Confirm turf size (5/6/7-a-side) and grass grip for your boots."],
 ] as const;
 
 const MATCH_TIPS = [
-  ["Arrive 15 minutes early", "Warm up outside the pitch so your full 60-minute slot counts."],
-  ["Wear turf boots (TF)", "Flat or multi-stud soles protect both your ankles and the artificial grass."],
-  ["Bring two shirt colors", "Light vs dark makes quick bibs-free teams on arrival."],
-  ["Name one captain", "One player reserves and pays; everyone else settles shares off-app."],
+  ["Arrive 15 minutes early", "Stretch and warm up outside so you enjoy your full hour on the pitch."],
+  ["Wear turf boots", "Flat or turf shoes give great grip and keep everyone safe on the grass."],
+  ["Bring two shirt colors", "Light vs dark shirts make picking teams quick and easy."],
+  ["Pick one team captain", "One person books and pays online, then friends pitch in later."],
 ] as const;
 
 const RULES = [
-  ["1-hour slots", "Every booking reserves one full hour in the turf's local time."],
-  ["10-minute unpaid hold", "Pending bookings expire and return to the grid automatically if unpaid."],
-  ["Server-verified payment", "Bookings flip to Paid only after server verification with Stripe."],
-  ["Owner approval", "Only the turf's owner can mark a Paid booking Approved or Completed."],
-  ["Player cancellation", "Players can cancel only their own Pending, Paid, or Approved bookings."],
-  ["No double booking", "PostgreSQL locks each active (turf, date, hour) slot with a unique index."],
+  ["1-hour games", "Every booking gives you one full hour on the pitch."],
+  ["10-minute hold", "If you haven't finished paying after 10 minutes, the time opens back up for others."],
+  ["Safe online payment", "Your booking is marked Paid as soon as your Stripe payment goes through."],
+  ["Owner approval", "The ground owner confirms every paid booking before kickoff."],
+  ["Easy cancellation", "Need to change plans? You can cancel your own booking from your dashboard."],
+  ["One team per time", "Once a time is booked, no other team can take the same hour."],
 ] as const;
 
 const FAQS = [
-  ["How long is one slot?", "Each slot is one hour in the turf's local time."],
-  ["How do I pay?", "Reserve a free slot, then pay online through Stripe from the turf page or your player dashboard."],
-  ["What if I do not finish paying?", "Unpaid Pending bookings expire automatically after 10 minutes so the slot opens back up."],
-  ["Can two teams book the same hour?", "No. The database blocks double bookings with a partial unique index and returns a conflict error."],
-  ["Can I cancel my booking?", "Yes — from your player dashboard you can cancel your own Pending, Paid, or Approved booking."],
-  ["How do I list my own turf?", "Register a normal account first, then ask the site admin to upgrade your account to owner access."],
+  ["How long is one game?", "Every booking is for one full hour."],
+  ["How do I pay?", "Pick a free time on any turf page and pay safely online with Stripe."],
+  ["What if I don't finish paying right away?", "No worries — we hold the time for 10 minutes. If payment isn't finished, it opens back up for other players."],
+  ["Can two teams accidentally book the same time?", "Never. As soon as you hold a time, it's saved just for your team."],
+  ["Can I cancel my booking?", "Yes! Open your dashboard anytime to cancel your own upcoming booking."],
+  ["How can I list my own turf?", "Create a free account and ask our admin team to switch your account to owner access."],
 ] as const;
 
 export function HomeInfoSections({ turfs }: { turfs: Turf[] }) {
@@ -77,13 +77,13 @@ export function HomeInfoSections({ turfs }: { turfs: Turf[] }) {
       <section className="mb-12" data-reveal-group>
         <h2>Play across your areas</h2>
         <p className="mb-6">
-          Areas shown below come directly from listed turfs in the database.
+          Pick your neighborhood to jump straight to nearby football turfs.
         </p>
 
         {areaList.length === 0 ? (
           <EmptyState
-            title="No areas listed yet"
-            description="Once owners add football turfs, active neighborhoods will appear here."
+            title="No areas yet"
+            description="New neighborhoods will show up here as soon as turfs are added."
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -198,9 +198,9 @@ export function HomeInfoSections({ turfs }: { turfs: Turf[] }) {
           </p>
           <h2 className="mt-2">Run your pitch without phone calls</h2>
           <p>
-            List your football ground, set operating hours and hourly price,
-            approve verified paid bookings, and track completed revenue from one
-            clear dashboard.
+            List your ground, set your opening hours and price, confirm paid
+            bookings with one click, and keep track of earnings in one easy
+            place.
           </p>
         </div>
         <div className="flex flex-col sm:flex-row lg:flex-col gap-3" data-reveal>

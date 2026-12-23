@@ -87,15 +87,15 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     <Card className="w-full max-w-md">
       <CardHeader>
         <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d]">
-          {isRegister ? "Join the squad" : "Tunnel entrance"}
+          {isRegister ? "Join the game" : "Welcome back"}
         </p>
         <CardTitle className="text-4xl">
-          {isRegister ? "Create account" : "Welcome back"}
+          {isRegister ? "Create account" : "Sign in"}
         </CardTitle>
         <CardDescription>
           {isRegister
-            ? "New accounts start as players. Reserve football turfs in minutes."
-            : "Sign in to reserve slots, pay online, or open your dashboard."}
+            ? "Create a free account to find a pitch and book your next match."
+            : "Log in to book a turf, check your matches, or manage your grounds."}
         </CardDescription>
       </CardHeader>
 

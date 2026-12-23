@@ -32,11 +32,11 @@ const FACILITIES_CHECKLIST = [
 ] as const;
 
 const RULES_LIST = [
-  "Each slot is exactly 1 hour in the turf's local time.",
-  "Unpaid Pending bookings expire automatically after 10 minutes.",
-  "Bookings become Paid only after server-side payment verification.",
-  "Only the turf owner approves or completes a booking.",
-  "You can cancel your own Pending, Paid, or Approved booking from your dashboard.",
+  "Every booking gives you 1 full hour on the pitch.",
+  "We hold your time for 10 minutes while you finish paying.",
+  "Your booking is confirmed Paid as soon as Stripe completes payment.",
+  "The ground owner approves each paid game before kickoff.",
+  "Need to cancel? You can cancel your own booking from your dashboard.",
 ] as const;
 
 export function TurfDetailClient({ turfId }: { turfId: string }) {
@@ -140,7 +140,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
       setSelectedHour(null);
       setActionError(null);
       setActionSuccess(
-        `Slot reserved for ${date} (${formatHourRange(hour)}). Complete payment within 10 minutes.`
+        `You've got ${date} (${formatHourRange(hour)}) held for 10 minutes. Finish paying below to confirm your match.`
       );
       void queryClient.invalidateQueries({
         queryKey: queryKeys.turfs.slots(turfId, date),
@@ -172,7 +172,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
       setActionError(
         err instanceof ApiError
           ? err.message
-          : "Could not start payment session."
+          : "Could not open checkout right now."
       );
     },
   });
@@ -260,7 +260,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
               </p>
             </div>
             <span className="rounded-full border border-[#fff4cf]/35 bg-[#fff4cf]/10 px-3.5 py-1.5 text-xs font-semibold text-[#fff4cf]">
-              10-min unpaid hold · Verified online payment
+              10-min hold · Safe online payment
             </span>
           </div>
         </div>
@@ -330,7 +330,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
               }
             >
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#c8ff4d]">
-                Slot held · Pending payment
+                Time held · Waiting for payment
               </p>
               <p className="mt-1 text-sm font-medium text-[#eef5ef]">
                 {actionSuccess}
@@ -352,7 +352,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
           ) : slots.length === 0 ? (
             <EmptyState
               title="No slots available"
-              description="This turf has no opening hours configured for this day."
+              description="No open hours listed for this day yet."
             />
           ) : (
             <>
@@ -396,7 +396,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
                   {isBlockedRole
                     ? `Signed in as ${currentUser?.role} — only player accounts can book a turf.`
                     : selectedHour === null
-                      ? "Select a free hour to reserve your slot."
+                      ? "Pick a free hour to book your game."
                       : `${date} · ${formatHourRange(selectedHour)} · ${formatMoney(turf.price_per_hour)}`}
                 </p>
                 <Button
@@ -414,7 +414,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
                   {isBlockedRole
                     ? "Players only"
                     : bookMutation.isPending
-                      ? "Reserving..."
+                      ? "Booking..."
                       : "Book this slot"}
                 </Button>
               </div>
@@ -423,10 +423,10 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
               <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Confirm slot hold</DialogTitle>
+                    <DialogTitle>Confirm your booking</DialogTitle>
                     <DialogDescription>
-                      This reserves the slot for 10 minutes while you complete
-                      online payment with Stripe.
+                      We&apos;ll hold this time for 10 minutes while you complete
+                      your quick online payment.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4 text-sm space-y-1.5">
@@ -453,7 +453,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
                         if (selectedHour !== null) bookMutation.mutate(selectedHour);
                       }}
                     >
-                      {bookMutation.isPending ? "Reserving..." : "Confirm & hold slot"}
+                      {bookMutation.isPending ? "Booking..." : "Confirm & hold slot"}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -473,7 +473,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
             Facilities to confirm
           </h2>
           <p className="mt-1 text-xs text-[#8da397]">
-            Confirm these directly against this turf&apos;s description above.
+            Check this turf&apos;s details above to see what&apos;s included.
           </p>
           <ul className="mt-4 space-y-2.5 text-sm text-[#eef5ef]/90">
             {FACILITIES_CHECKLIST.map((item) => (
