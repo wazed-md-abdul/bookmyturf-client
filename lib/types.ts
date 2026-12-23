@@ -27,6 +27,15 @@ export interface User {
   created_at: string;
 }
 
+export interface TurfImage {
+  id: number;
+  turf_id: number;
+  url: string;
+  public_id: string;
+  sort_order: number;
+  created_at: string;
+}
+
 export interface Turf {
   id: number;
   owner_id: number;
@@ -39,6 +48,7 @@ export interface Turf {
   close_hour: number;
   description: string;
   image_url: string | null;
+  images?: TurfImage[];
   is_featured?: boolean;
   featured_at?: string | null;
   created_at: string;

@@ -54,6 +54,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [pendingBooking, setPendingBooking] = useState<Booking | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
@@ -214,23 +215,61 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
 
       {/* Match-night Turf Hero */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7">
-        <div className="lg:col-span-2">
-          {turf.image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={turf.image_url}
-              alt={turf.name}
-              className="h-64 sm:h-72 w-full rounded-2xl object-cover border border-[#1d2f27]"
-            />
-          ) : (
-            <div
-              className="h-64 sm:h-72 w-full rounded-2xl border border-[#1d2f27]"
-              style={{
-                background:
-                  "radial-gradient(circle,transparent 40px,#eef5ef88 41px 43px,transparent 44px),linear-gradient(90deg,transparent calc(50% - 1px),#eef5ef88 0 calc(50% + 1px),transparent 0),repeating-linear-gradient(90deg,#0f3d25 0 12.5%,#0c331f 0 25%)",
-              }}
-            />
-          )}
+        <div className="lg:col-span-2 space-y-3">
+          {(() => {
+            const gallery = turf.images && turf.images.length > 0
+              ? turf.images
+              : turf.image_url
+                ? [{ id: 0, turf_id: turf.id, url: turf.image_url, public_id: "", sort_order: 0, created_at: "" }]
+                : [];
+            const currentPhoto = gallery[activePhotoIndex] ?? gallery[0];
+
+            if (!currentPhoto) {
+              return (
+                <div
+                  className="h-64 sm:h-72 w-full rounded-2xl border border-[#1d2f27]"
+                  style={{
+                    background:
+                      "radial-gradient(circle,transparent 40px,#eef5ef88 41px 43px,transparent 44px),linear-gradient(90deg,transparent calc(50% - 1px),#eef5ef88 0 calc(50% + 1px),transparent 0),repeating-linear-gradient(90deg,#0f3d25 0 12.5%,#0c331f 0 25%)",
+                  }}
+                />
+              );
+            }
+
+            return (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={currentPhoto.url}
+                  alt={turf.name}
+                  className="h-64 sm:h-72 w-full rounded-2xl object-cover border border-[#1d2f27]"
+                />
+                {gallery.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {gallery.map((img, idx) => (
+                      <button
+                        key={img.id || idx}
+                        type="button"
+                        onClick={() => setActivePhotoIndex(idx)}
+                        className={`shrink-0 h-16 w-20 rounded-xl overflow-hidden border-2 transition-colors cursor-pointer ${
+                          idx === activePhotoIndex
+                            ? "border-[#c8ff4d]"
+                            : "border-[#1d2f27] opacity-75 hover:opacity-100"
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={img.url}
+                          alt={`${turf.name} photo ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
 
         <div className="lg:col-span-3 flex flex-col justify-between gap-5">

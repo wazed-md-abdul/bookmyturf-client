@@ -30,40 +30,6 @@ const POSITIONS = [
   "Forward",
 ] as const;
 
-/**
- * Resize an uploaded image in the browser to a compact 320px JPEG data URL
- * so profile pictures upload quickly with no external storage setup needed.
- */
-function resizeImageToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read that image file."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("That file does not look like a valid image."));
-      img.onload = () => {
-        const maxSide = 320;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          reject(new Error("Could not process image in this browser."));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.85));
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 export function ProfileEditorClient() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -85,6 +51,7 @@ export function ProfileEditorClient() {
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
@@ -157,25 +124,49 @@ export function ProfileEditorClient() {
     const file = e.target.files?.[0];
     if (!file) return;
     setStatusError(null);
+    setStatusMessage(null);
 
     if (!file.type.startsWith("image/")) {
-      setStatusError("Please choose an image file (JPG, PNG, or WebP).");
+      setStatusError("Please choose an image file (JPG, PNG, WebP, GIF, or AVIF).");
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setStatusError("Please pick an image smaller than 5 MB.");
+    if (file.size > 10 * 1024 * 1024) {
+      setStatusError("Please pick an image smaller than 10 MB.");
       return;
     }
 
+    const formData = new FormData();
+    formData.append("image", file);
+
+    setUploadingAvatar(true);
     try {
-      const resized = await resizeImageToDataUrl(file);
-      setAvatarUrl(resized);
+      const response = await fetch("/api/auth/profile/avatar", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        user?: User;
+        url?: string;
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(data.error || "Could not upload profile photo.");
+      }
+      if (data.user) {
+        queryClient.setQueryData(queryKeys.auth.me, { user: data.user });
+      }
+      if (data.url) {
+        setAvatarUrl(data.url);
+      }
+      setStatusMessage("Profile photo uploaded to Cloudinary as WebP!");
     } catch (err) {
       setStatusError(
-        err instanceof Error ? err.message : "Could not process that photo."
+        err instanceof Error ? err.message : "Could not upload profile photo."
       );
     } finally {
+      setUploadingAvatar(false);
       e.target.value = "";
     }
   }
@@ -215,7 +206,7 @@ export function ProfileEditorClient() {
     .map((part) => part[0]?.toUpperCase() || "")
     .join("");
 
-  const isDataUrlAvatar = avatarUrl.startsWith("data:image/");
+  const isDataUrlAvatar = false;
 
   return (
     <DashboardShell
@@ -298,7 +289,8 @@ export function ProfileEditorClient() {
                 Profile picture
               </h2>
               <p className="text-xs text-[#8da397] mt-0.5">
-                Upload a photo from your device or paste an image link.
+                Upload a photo (saved via Cloudinary and auto-converted to WebP)
+                or paste an image link.
               </p>
             </div>
 
@@ -306,16 +298,17 @@ export function ProfileEditorClient() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                 onChange={handleFileChange}
                 className="hidden"
               />
               <Button
                 type="button"
                 variant="outline"
+                disabled={uploadingAvatar}
                 onClick={() => fileInputRef.current?.click()}
               >
-                Upload photo
+                {uploadingAvatar ? "Uploading..." : "Upload photo"}
               </Button>
               {avatarUrl && (
                 <Button

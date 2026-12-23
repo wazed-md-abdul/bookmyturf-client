@@ -17,6 +17,7 @@ import type {
 } from "@/lib/types";
 import { DashboardShell } from "@/components/DashboardShell";
 import { RequestMessagesDialog } from "@/components/RequestMessagesDialog";
+import { TurfImageManager } from "@/components/TurfImageManager";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -74,6 +75,7 @@ export function OwnerDashboardClient() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Turf | null>(null);
+  const [photosTarget, setPhotosTarget] = useState<Turf | null>(null);
 
   const [reqType, setReqType] = useState<FeatureRequestType>("turf");
   const [reqTurfId, setReqTurfId] = useState<string>("");
@@ -566,13 +568,20 @@ export function OwnerDashboardClient() {
                   Hours: {String(turf.open_hour).padStart(2, "0")}:00 –{" "}
                   {String(turf.close_hour).padStart(2, "0")}:00
                 </p>
-                <div className="mt-auto flex gap-2 pt-3 border-t border-dashed border-[#1d2f27]">
+                <div className="mt-auto flex flex-wrap gap-2 pt-3 border-t border-dashed border-[#1d2f27]">
                   <button
                     type="button"
                     onClick={() => startEdit(turf)}
                     className="rounded-full border border-[#1d2f27] px-4 py-1.5 text-xs font-semibold text-[#eef5ef] hover:border-[#c8ff4d] cursor-pointer"
                   >
                     Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPhotosTarget(turf)}
+                    className="rounded-full border border-[#c8ff4d]/40 bg-[#102016] px-4 py-1.5 text-xs font-semibold text-[#c8ff4d] hover:bg-[#162d1f] cursor-pointer"
+                  >
+                    Photos ({turf.images?.length ?? 0})
                   </button>
                   <Button
                     type="button"
@@ -856,6 +865,16 @@ export function OwnerDashboardClient() {
           </div>
         )}
       </section>
+
+      {/* Turf Multi-Image Cloudinary Gallery Manager */}
+      <TurfImageManager
+        turf={
+          photosTarget
+            ? turfs.find((t) => t.id === photosTarget.id) ?? photosTarget
+            : null
+        }
+        onClose={() => setPhotosTarget(null)}
+      />
 
       {/* Owner <-> Admin Messaging Dialog */}
       <RequestMessagesDialog
