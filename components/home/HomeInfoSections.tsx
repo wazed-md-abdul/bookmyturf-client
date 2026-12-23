@@ -218,7 +218,7 @@ export function HomeInfoSections({ turfs }: { turfs: Turf[] }) {
 
       {/* FAQ */}
       <PitchDivider label="FAQ" />
-      <section className="faq">
+      <section id="faq" className="faq scroll-mt-[104px]">
         <h2>Questions</h2>
         {FAQS.map(([q, answer]) => (
           <details key={q}>

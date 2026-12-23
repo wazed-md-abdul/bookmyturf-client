@@ -536,7 +536,7 @@ export default function Home() {
         </section>
 
         {/* ── Why BookMyTurf & How It Works ── */}
-        <section className="wrap" data-reveal-group>
+        <section id="how-it-works" className="wrap scroll-mt-[104px]" data-reveal-group>
           <PitchDivider label="How it works" />
           <h2>Why BookMyTurf</h2>
           <div className="cards">
