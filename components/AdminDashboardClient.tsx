@@ -274,14 +274,7 @@ export function AdminDashboardClient() {
       title="Admin"
       accent="Control"
       subtitle="Manage user roles, flags, featured listings, owner requests, and payments."
-      items={[
-        { id: "stats", label: "Overview", href: "#admin-stats" },
-        { id: "requests", label: "Feature requests", href: "#admin-requests" },
-        { id: "featured", label: "Featured turfs", href: "#admin-featured" },
-        { id: "users", label: "Users", href: "#admin-users" },
-        { id: "payments", label: "Payments", href: "#admin-payments" },
-        { id: "profile", label: "Edit profile", href: "/profile" },
-      ]}
+      activeId="stats"
     >
       {/* Scoreboard Stats */}
       {stats && (
@@ -703,6 +696,7 @@ export function AdminDashboardClient() {
                   <th className="p-4">Amount</th>
                   <th className="p-4">Payment</th>
                   <th className="p-4">Booking</th>
+                  <th className="p-4 text-right">Invoice</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1d2f27]/70">
@@ -724,6 +718,16 @@ export function AdminDashboardClient() {
                     </td>
                     <td className="p-4">
                       <StatusBadge status={p.booking_status} />
+                    </td>
+                    <td className="p-4 text-right">
+                      {p.status === "Paid" && (
+                        <a
+                          href={`/api/payments/invoice/${p.booking_id}`}
+                          className="inline-flex items-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-3.5 py-1.5 text-xs font-semibold text-[#c8ff4d] hover:bg-[#162d1f] transition-colors"
+                        >
+                          PDF
+                        </a>
+                      )}
                     </td>
                   </tr>
                 ))}

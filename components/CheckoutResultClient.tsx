@@ -69,13 +69,23 @@ export function CheckoutResultClient() {
         </p>
 
         {tranId && (
-          <div className="mt-5 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8da397]">
-              Transaction ID
-            </p>
-            <p className="mt-1 font-mono text-xs text-[#eef5ef] break-all">
-              {tranId}
-            </p>
+          <div className="mt-5 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-3 space-y-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8da397]">
+                Transaction ID
+              </p>
+              <p className="mt-1 font-mono text-xs text-[#eef5ef] break-all">
+                {tranId}
+              </p>
+            </div>
+            {isSuccess && (
+              <a
+                href={`/api/payments/invoice/by-tran/${encodeURIComponent(tranId)}`}
+                className="inline-flex items-center justify-center rounded-full bg-[#c8ff4d] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[#081200] hover:bg-[#b8f03d] transition-colors"
+              >
+                Download Invoice (PDF)
+              </a>
+            )}
           </div>
         )}
       </MatchTicketCard>

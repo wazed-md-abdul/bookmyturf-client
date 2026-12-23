@@ -216,14 +216,7 @@ export function ProfileEditorClient() {
       title="Your"
       accent="Profile"
       subtitle="Keep your photo, contact number, and details up to date."
-      items={[
-        {
-          id: "dashboard",
-          label: user.role === "player" ? "My Bookings" : "Dashboard",
-          href: dashboardHref,
-        },
-        { id: "profile", label: "Edit profile", href: "/profile" },
-      ]}
+      activeId="profile"
       action={
         <Link
           href={rawNext ? getSafeNextPath(rawNext, dashboardHref) : dashboardHref}

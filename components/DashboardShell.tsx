@@ -1,13 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Role } from "@/lib/types";
 
-interface TeamSheetItem {
+export interface TeamSheetItem {
   id: string;
   label: string;
   href: string;
+}
+
+/**
+ * Single source of truth for dashboard sidebar items so every dashboard view
+ * and /profile show the exact same navigation links and labels.
+ */
+export function getDashboardNavItems(role: Role): TeamSheetItem[] {
+  if (role === "admin") {
+    return [
+      { id: "stats", label: "Overview", href: "/dashboard/admin#admin-stats" },
+      { id: "requests", label: "Feature requests", href: "/dashboard/admin#admin-requests" },
+      { id: "featured", label: "Featured turfs", href: "/dashboard/admin#admin-featured" },
+      { id: "users", label: "Users", href: "/dashboard/admin#admin-users" },
+      { id: "payments", label: "Payments", href: "/dashboard/admin#admin-payments" },
+      { id: "profile", label: "Edit profile", href: "/profile" },
+    ];
+  }
+  if (role === "owner") {
+    return [
+      { id: "stats", label: "Overview", href: "/dashboard/owner#owner-stats" },
+      { id: "form", label: "Add / Edit turf", href: "/dashboard/owner#owner-form" },
+      { id: "turfs", label: "My turfs", href: "/dashboard/owner#owner-turfs" },
+      { id: "bookings", label: "Bookings", href: "/dashboard/owner#owner-bookings" },
+      { id: "featured", label: "Get featured", href: "/dashboard/owner#owner-featured" },
+      { id: "profile", label: "Edit profile", href: "/profile" },
+    ];
+  }
+  return [
+    { id: "stats", label: "Overview", href: "/dashboard/player#player-stats" },
+    { id: "bookings", label: "My Bookings", href: "/dashboard/player#player-tickets" },
+    { id: "profile", label: "Edit profile", href: "/profile" },
+  ];
 }
 
 /**
@@ -22,6 +54,7 @@ export function DashboardShell({
   accent,
   subtitle,
   items,
+  activeId,
   action,
   children,
 }: {
@@ -31,10 +64,75 @@ export function DashboardShell({
   title: string;
   accent: string;
   subtitle: string;
-  items: TeamSheetItem[];
+  items?: TeamSheetItem[];
+  activeId?: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const navItems = items ?? getDashboardNavItems(role);
+  const [liveActiveId, setLiveActiveId] = useState<string>(
+    activeId ?? navItems[0]?.id ?? ""
+  );
+
+  // Sync active sidebar highlight from URL hash, clicks, and scroll position
+  useEffect(() => {
+    if (activeId === "profile") {
+      setLiveActiveId("profile");
+      return;
+    }
+
+    const hashItems = navItems
+      .map((item) => {
+        const hashIdx = item.href.indexOf("#");
+        return hashIdx >= 0
+          ? { id: item.id, sectionId: item.href.slice(hashIdx + 1) }
+          : null;
+      })
+      .filter((x): x is { id: string; sectionId: string } => x !== null);
+
+    const syncFromHash = () => {
+      const currentHash = window.location.hash.replace(/^#/, "");
+      if (!currentHash) return;
+      const match = hashItems.find((x) => x.sectionId === currentHash);
+      if (match) setLiveActiveId(match.id);
+    };
+
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+
+    const sections = hashItems
+      .map((item) => ({
+        id: item.id,
+        el: document.getElementById(item.sectionId),
+      }))
+      .filter((x): x is { id: string; el: HTMLElement } => Boolean(x.el));
+
+    let observer: IntersectionObserver | null = null;
+    if (sections.length > 0 && "IntersectionObserver" in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          const topEntry = visible[0];
+          if (!topEntry) return;
+          const match = sections.find((s) => s.el === topEntry.target);
+          if (match) setLiveActiveId(match.id);
+        },
+        {
+          rootMargin: "-18% 0px -55% 0px",
+          threshold: 0,
+        }
+      );
+      for (const s of sections) observer.observe(s.el);
+    }
+
+    return () => {
+      window.removeEventListener("hashchange", syncFromHash);
+      observer?.disconnect();
+    };
+  }, [activeId, role]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const initials = (userName || "U")
     .trim()
     .split(/\s+/)
@@ -52,7 +150,7 @@ export function DashboardShell({
             <img
               src={avatarUrl}
               alt={userName || "Profile picture"}
-              className="h-11 w-11 rounded-full object-cover border border-[#c8ff4d]/40 shrink-0"
+              className="h-11 w-11 rounded-full object-cover border border-[#c8ff4d] shrink-0"
             />
           ) : (
             <div className="h-11 w-11 rounded-full bg-[#162720] border border-[#1d2f27] flex items-center justify-center text-sm font-bold text-[#c8ff4d] shrink-0">
@@ -70,15 +168,29 @@ export function DashboardShell({
         </div>
 
         <nav aria-label="Dashboard sections" className="flex lg:flex-col gap-2 overflow-x-auto pb-1 lg:pb-0">
-          {items.map((item) => {
-            const cls =
-              "shrink-0 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm font-medium text-[#c3d3ca] hover:border-[#c8ff4d] hover:text-[#c8ff4d] transition-colors";
+          {navItems.map((item) => {
+            const isActive = item.id === liveActiveId;
+            const cls = isActive
+              ? "shrink-0 rounded-xl border border-[#c8ff4d] bg-[#c8ff4d] px-4 py-2.5 text-sm font-bold text-[#081200] transition-colors"
+              : "shrink-0 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm font-medium text-[#c3d3ca] hover:border-[#c8ff4d] hover:text-[#c8ff4d] transition-colors";
             return item.href.startsWith("/") ? (
-              <Link key={item.id} href={item.href} className={cls}>
+              <Link
+                key={item.id}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => setLiveActiveId(item.id)}
+                className={cls}
+              >
                 {item.label}
               </Link>
             ) : (
-              <a key={item.id} href={item.href} className={cls}>
+              <a
+                key={item.id}
+                href={item.href}
+                aria-current={isActive ? "location" : undefined}
+                onClick={() => setLiveActiveId(item.id)}
+                className={cls}
+              >
                 {item.label}
               </a>
             );

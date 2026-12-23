@@ -153,11 +153,7 @@ export function PlayerDashboardClient() {
       title="Player"
       accent="Dashboard"
       subtitle="See all your upcoming games, past matches, and payments."
-      items={[
-        { id: "stats", label: "Overview", href: "#player-stats" },
-        { id: "tickets", label: "Match tickets", href: "#player-tickets" },
-        { id: "profile", label: "Edit profile", href: "/profile" },
-      ]}
+      activeId="stats"
       action={
         <Link
           href="/turfs"
@@ -225,7 +221,7 @@ export function PlayerDashboardClient() {
           className="text-2xl uppercase text-[#eef5ef]"
           style={{ fontFamily: "Anton, sans-serif" }}
         >
-          My match tickets
+          My Bookings
         </h2>
 
         {bookings.length === 0 ? (
@@ -269,6 +265,14 @@ export function PlayerDashboardClient() {
                           >
                             {isBusy && payMutation.isPending ? "Starting..." : "Pay now"}
                           </button>
+                        )}
+                        {["Paid", "Approved", "Completed"].includes(booking.status) && (
+                          <a
+                            href={`/api/payments/invoice/${booking.id}`}
+                            className="w-full inline-flex items-center justify-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#c8ff4d] hover:bg-[#162d1f] transition-colors"
+                          >
+                            Invoice PDF
+                          </a>
                         )}
                         {canCancel && (
                           <Button

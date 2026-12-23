@@ -61,11 +61,11 @@ export function PitchDivider({ label }: { label?: string }) {
     >
       <div
         data-line
-        className="h-px flex-1 origin-left bg-gradient-to-r from-transparent via-[#1d2f27] to-[#c8ff4d]/50"
+        className="h-px flex-1 origin-left bg-[#1d2f27]"
       />
       <div
         data-circle
-        className="flex items-center justify-center rounded-full border border-[#c8ff4d]/40 bg-[#0c1713] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d]"
+        className="flex items-center justify-center rounded-full border border-[#c8ff4d] bg-[#0c1713] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-[#c8ff4d]"
       >
         {label || (
           <span className="block h-2.5 w-2.5 rounded-full border border-[#c8ff4d]" />
@@ -73,7 +73,7 @@ export function PitchDivider({ label }: { label?: string }) {
       </div>
       <div
         data-line
-        className="h-px flex-1 origin-right bg-gradient-to-l from-transparent via-[#1d2f27] to-[#c8ff4d]/50"
+        className="h-px flex-1 origin-right bg-[#1d2f27]"
       />
     </div>
   );

@@ -77,10 +77,10 @@ export function ScoreboardStat({
       ref={cardRef}
       className="relative overflow-hidden rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5"
     >
-      {/* Subtle scoreboard corner rule */}
+      {/* Solid scoreboard top rule */}
       <span
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#c8ff4d]/35 to-transparent"
+        className="absolute inset-x-0 top-0 h-[2px] bg-[#c8ff4d]"
       />
       <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8da397]">
         {label}

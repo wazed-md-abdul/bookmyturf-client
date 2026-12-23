@@ -347,14 +347,7 @@ export function OwnerDashboardClient() {
       title="Owner"
       accent="Dashboard"
       subtitle="Manage your football grounds, approve paid bookings, and track revenue."
-      items={[
-        { id: "stats", label: "Overview", href: "#owner-stats" },
-        { id: "form", label: editingId ? "Edit turf" : "Add turf", href: "#owner-form" },
-        { id: "turfs", label: "My turfs", href: "#owner-turfs" },
-        { id: "bookings", label: "Bookings", href: "#owner-bookings" },
-        { id: "featured", label: "Get featured", href: "#owner-featured" },
-        { id: "profile", label: "Edit profile", href: "/profile" },
-      ]}
+      activeId="stats"
     >
       {user?.is_flagged && (
         <div className="rounded-2xl border border-amber-400/45 bg-amber-500/10 px-5 py-4 text-sm text-amber-100">
@@ -680,6 +673,14 @@ export function OwnerDashboardClient() {
                         >
                           Approve
                         </button>
+                      )}
+                      {["Paid", "Approved", "Completed"].includes(b.status) && (
+                        <a
+                          href={`/api/payments/invoice/${b.id}`}
+                          className="inline-flex items-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-3.5 py-1.5 text-xs font-semibold text-[#c8ff4d] hover:bg-[#162d1f] transition-colors"
+                        >
+                          Invoice
+                        </a>
                       )}
                       {b.status === "Approved" && (
                         <button
