@@ -541,13 +541,13 @@ export function AdminDashboardClient() {
           />
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
-            <table className="w-full text-left text-sm min-w-[660px]">
+            <table className="w-full text-left text-sm min-w-[780px]">
               <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
                 <tr>
-                  <th className="p-4">User</th>
-                  <th className="p-4">Role</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 text-right">Actions</th>
+                  <th className="p-4 whitespace-nowrap">User</th>
+                  <th className="p-4 whitespace-nowrap">Role</th>
+                  <th className="p-4 whitespace-nowrap">Status</th>
+                  <th className="p-4 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1d2f27]/70">
@@ -607,8 +607,8 @@ export function AdminDashboardClient() {
                           </p>
                         )}
                       </td>
-                      <td className="p-4 text-right">
-                        <div className="flex flex-wrap justify-end gap-1.5">
+                      <td className="p-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           {u.role === "owner" && (
                             <Button
                               type="button"
@@ -687,43 +687,48 @@ export function AdminDashboardClient() {
           />
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
-            <table className="w-full text-left text-sm min-w-[740px]">
+            <table className="w-full text-left text-sm min-w-[820px]">
               <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
                 <tr>
-                  <th className="p-4">Tran ID</th>
-                  <th className="p-4">Player</th>
-                  <th className="p-4">Turf & Slot</th>
-                  <th className="p-4">Amount</th>
-                  <th className="p-4">Payment</th>
-                  <th className="p-4">Booking</th>
-                  <th className="p-4 text-right">Invoice</th>
+                  <th className="p-4 whitespace-nowrap">Tran ID</th>
+                  <th className="p-4 whitespace-nowrap">Player</th>
+                  <th className="p-4 whitespace-nowrap">Turf & Slot</th>
+                  <th className="p-4 whitespace-nowrap">Amount</th>
+                  <th className="p-4 whitespace-nowrap">Payment</th>
+                  <th className="p-4 whitespace-nowrap">Booking</th>
+                  <th className="p-4 text-right whitespace-nowrap">Invoice</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1d2f27]/70">
                 {payments.map((p) => (
                   <tr key={p.id} className="hover:bg-[#10201a]/40 transition-colors">
-                    <td className="p-4 font-mono text-xs text-[#eef5ef]">{p.tran_id}</td>
+                    <td
+                      className="p-4 font-mono text-xs text-[#eef5ef] max-w-[190px] truncate"
+                      title={p.tran_id}
+                    >
+                      {p.tran_id}
+                    </td>
                     <td className="p-4">
-                      <div className="text-[#eef5ef]">{p.player_name}</div>
+                      <div className="text-[#eef5ef] whitespace-nowrap">{p.player_name}</div>
                       <div className="text-xs text-[#8da397]">{p.player_email}</div>
                     </td>
-                    <td className="p-4 text-[#eef5ef]">
+                    <td className="p-4 text-[#eef5ef] whitespace-nowrap">
                       {p.turf_name} · {p.booking_date} ({formatHourRange(p.booking_hour)})
                     </td>
-                    <td className="p-4 font-semibold text-[#fff4cf]">
+                    <td className="p-4 font-semibold text-[#fff4cf] whitespace-nowrap">
                       {formatMoney(p.amount)}
                     </td>
-                    <td className="p-4">
+                    <td className="p-4 whitespace-nowrap">
                       <StatusBadge status={p.status} />
                     </td>
-                    <td className="p-4">
+                    <td className="p-4 whitespace-nowrap">
                       <StatusBadge status={p.booking_status} />
                     </td>
-                    <td className="p-4 text-right">
+                    <td className="p-4 text-right whitespace-nowrap">
                       {p.status === "Paid" && (
                         <a
                           href={`/api/payments/invoice/${p.booking_id}`}
-                          className="inline-flex items-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-3.5 py-1.5 text-xs font-semibold text-[#c8ff4d] hover:bg-[#162d1f] transition-colors"
+                          className="inline-flex h-8 items-center justify-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-4 text-xs font-semibold text-[#c8ff4d] hover:bg-[#162d1f] transition-colors whitespace-nowrap"
                         >
                           PDF
                         </a>

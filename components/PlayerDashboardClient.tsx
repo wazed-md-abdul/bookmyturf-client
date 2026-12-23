@@ -261,7 +261,7 @@ export function PlayerDashboardClient() {
                             type="button"
                             disabled={isBusy}
                             onClick={() => payMutation.mutate(booking.id)}
-                            className="w-full rounded-full bg-[#c8ff4d] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#0a1400] hover:brightness-95 disabled:opacity-50 cursor-pointer"
+                            className="w-full h-9 inline-flex items-center justify-center rounded-full bg-[#c8ff4d] px-4 text-xs font-bold uppercase tracking-wider text-[#0a1400] hover:bg-[#b8f03d] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           >
                             {isBusy && payMutation.isPending ? "Starting..." : "Pay now"}
                           </button>
@@ -269,7 +269,7 @@ export function PlayerDashboardClient() {
                         {["Paid", "Approved", "Completed"].includes(booking.status) && (
                           <a
                             href={`/api/payments/invoice/${booking.id}`}
-                            className="w-full inline-flex items-center justify-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#c8ff4d] hover:bg-[#162d1f] transition-colors"
+                            className="w-full h-9 inline-flex items-center justify-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-4 text-xs font-bold uppercase tracking-wider text-[#c8ff4d] hover:bg-[#162d1f] transition-colors whitespace-nowrap"
                           >
                             Invoice PDF
                           </a>
@@ -281,7 +281,7 @@ export function PlayerDashboardClient() {
                             size="sm"
                             disabled={isBusy}
                             onClick={() => setCancelTarget(booking)}
-                            className="w-full"
+                            className="w-full h-9 whitespace-nowrap"
                           >
                             Cancel
                           </Button>

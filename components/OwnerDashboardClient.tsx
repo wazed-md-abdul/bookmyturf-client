@@ -630,73 +630,77 @@ export function OwnerDashboardClient() {
           />
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
-            <table className="w-full text-left text-sm min-w-[680px]">
+            <table className="w-full text-left text-sm min-w-[780px]">
               <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
                 <tr>
-                  <th className="p-4">Turf</th>
-                  <th className="p-4">Player</th>
-                  <th className="p-4">Slot</th>
-                  <th className="p-4">Amount</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 text-right">Action</th>
+                  <th className="p-4 whitespace-nowrap">Turf</th>
+                  <th className="p-4 whitespace-nowrap">Player</th>
+                  <th className="p-4 whitespace-nowrap">Slot</th>
+                  <th className="p-4 whitespace-nowrap">Amount</th>
+                  <th className="p-4 whitespace-nowrap">Status</th>
+                  <th className="p-4 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1d2f27]/70">
                 {bookings.map((b) => (
                   <tr key={b.id} className="hover:bg-[#10201a]/40 transition-colors">
-                    <td className="p-4 font-semibold text-[#eef5ef]">{b.turf_name}</td>
+                    <td className="p-4 font-semibold text-[#eef5ef] whitespace-nowrap">
+                      {b.turf_name}
+                    </td>
                     <td className="p-4">
-                      <div className="text-[#eef5ef]">{b.player_name}</div>
+                      <div className="text-[#eef5ef] whitespace-nowrap">{b.player_name}</div>
                       <div className="text-xs text-[#8da397]">{b.player_email}</div>
                     </td>
-                    <td className="p-4 text-[#eef5ef]">
+                    <td className="p-4 text-[#eef5ef] whitespace-nowrap">
                       {b.date} · {formatHourRange(b.hour)}
                     </td>
-                    <td className="p-4 font-semibold text-[#fff4cf]">
+                    <td className="p-4 font-semibold text-[#fff4cf] whitespace-nowrap">
                       {formatMoney(b.amount)}
                     </td>
-                    <td className="p-4">
+                    <td className="p-4 whitespace-nowrap">
                       <StatusBadge status={b.status} />
                     </td>
-                    <td className="p-4 text-right space-x-2">
-                      {b.status === "Paid" && (
-                        <button
-                          type="button"
-                          disabled={busyId === b.id}
-                          onClick={() =>
-                            bookingStatusMutation.mutate({
-                              id: b.id,
-                              status: "Approved",
-                            })
-                          }
-                          className="rounded-full bg-[#c8ff4d] px-4 py-1.5 text-xs font-bold text-[#0a1400] hover:brightness-95 disabled:opacity-50 cursor-pointer"
-                        >
-                          Approve
-                        </button>
-                      )}
-                      {["Paid", "Approved", "Completed"].includes(b.status) && (
-                        <a
-                          href={`/api/payments/invoice/${b.id}`}
-                          className="inline-flex items-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-3.5 py-1.5 text-xs font-semibold text-[#c8ff4d] hover:bg-[#162d1f] transition-colors"
-                        >
-                          Invoice
-                        </a>
-                      )}
-                      {b.status === "Approved" && (
-                        <button
-                          type="button"
-                          disabled={busyId === b.id}
-                          onClick={() =>
-                            bookingStatusMutation.mutate({
-                              id: b.id,
-                              status: "Completed",
-                            })
-                          }
-                          className="rounded-full border border-sky-400/50 bg-sky-500/10 px-4 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 disabled:opacity-50 cursor-pointer"
-                        >
-                          Complete
-                        </button>
-                      )}
+                    <td className="p-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        {b.status === "Paid" && (
+                          <button
+                            type="button"
+                            disabled={busyId === b.id}
+                            onClick={() =>
+                              bookingStatusMutation.mutate({
+                                id: b.id,
+                                status: "Approved",
+                              })
+                            }
+                            className="inline-flex h-8 items-center justify-center rounded-full bg-[#c8ff4d] px-4 text-xs font-bold text-[#0a1400] hover:bg-[#b8f03d] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {b.status === "Approved" && (
+                          <button
+                            type="button"
+                            disabled={busyId === b.id}
+                            onClick={() =>
+                              bookingStatusMutation.mutate({
+                                id: b.id,
+                                status: "Completed",
+                              })
+                            }
+                            className="inline-flex h-8 items-center justify-center rounded-full border border-sky-400/50 bg-sky-500/10 px-4 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                          >
+                            Complete
+                          </button>
+                        )}
+                        {["Paid", "Approved", "Completed"].includes(b.status) && (
+                          <a
+                            href={`/api/payments/invoice/${b.id}`}
+                            className="inline-flex h-8 items-center justify-center rounded-full border border-[#c8ff4d]/45 bg-[#102016] px-4 text-xs font-semibold text-[#c8ff4d] hover:bg-[#162d1f] transition-colors whitespace-nowrap"
+                          >
+                            Invoice
+                          </a>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
