@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatHourRange, formatMoney, getDashboardPath } from "@/lib/auth";
@@ -49,8 +49,13 @@ const EMPTY_FORM = {
   open_hour: "6",
   close_hour: "23",
   description: "",
-  image_url: "",
 };
+
+interface QueuedPhoto {
+  id: string;
+  file: File;
+  previewUrl: string;
+}
 
 interface TurfPayload {
   name: string;
@@ -60,7 +65,6 @@ interface TurfPayload {
   open_hour: number;
   close_hour: number;
   description: string;
-  image_url: string | null;
 }
 
 export function OwnerDashboardClient() {
@@ -76,6 +80,9 @@ export function OwnerDashboardClient() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Turf | null>(null);
   const [photosTarget, setPhotosTarget] = useState<Turf | null>(null);
+  const [queuedPhotos, setQueuedPhotos] = useState<QueuedPhoto[]>([]);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const turfPhotosInputRef = useRef<HTMLInputElement | null>(null);
 
   const [reqType, setReqType] = useState<FeatureRequestType>("turf");
   const [reqTurfId, setReqTurfId] = useState<string>("");
@@ -171,7 +178,73 @@ export function OwnerDashboardClient() {
     },
   });
 
+  function clearQueuedPhotos() {
+    setQueuedPhotos((prev) => {
+      for (const item of prev) URL.revokeObjectURL(item.previewUrl);
+      return [];
+    });
+  }
+
+  function handleSelectTurfPhotos(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    setActionError(null);
+
+    if (queuedPhotos.length + files.length > 10) {
+      setActionError("You can queue up to 10 photos at a time.");
+      return;
+    }
+
+    const nextItems: QueuedPhoto[] = [];
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) {
+        setActionError("Only image files (JPG, PNG, WebP, GIF, AVIF) are allowed.");
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setActionError(`"${file.name}" is larger than 10 MB.`);
+        return;
+      }
+      nextItems.push({
+        id: `${file.name}-${file.size}-${Date.now()}-${Math.random()}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+      });
+    }
+
+    setQueuedPhotos((prev) => [...prev, ...nextItems]);
+  }
+
+  function moveQueuedPhoto(fromIndex: number, toIndex: number) {
+    setQueuedPhotos((prev) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex >= prev.length
+      ) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      if (!moved) return prev;
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  }
+
+  function removeQueuedPhoto(id: string) {
+    setQueuedPhotos((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.id !== id);
+    });
+  }
+
   function startEdit(turf: Turf) {
+    clearQueuedPhotos();
     setEditingId(turf.id);
     setForm({
       name: turf.name,
@@ -181,7 +254,6 @@ export function OwnerDashboardClient() {
       open_hour: String(turf.open_hour),
       close_hour: String(turf.close_hour),
       description: turf.description || "",
-      image_url: turf.image_url || "",
     });
     setActionError(null);
     setActionMessage(null);
@@ -191,24 +263,86 @@ export function OwnerDashboardClient() {
   function resetForm() {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    clearQueuedPhotos();
   }
 
   const saveTurfMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: number | null; payload: TurfPayload }) =>
-      id
-        ? apiFetch(`/turfs/${id}`, { method: "PATCH", body: JSON.stringify(payload) })
-        : apiFetch("/turfs", { method: "POST", body: JSON.stringify(payload) }),
+    mutationFn: async ({
+      id,
+      payload,
+      photos,
+    }: {
+      id: number | null;
+      payload: TurfPayload;
+      photos: File[];
+    }) => {
+      const saved = id
+        ? await apiFetch<{ turf: Turf }>(`/turfs/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          })
+        : await apiFetch<{ turf: Turf }>("/turfs", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+
+      const targetTurfId = id ?? saved.turf.id;
+      let uploadWarning: string | null = null;
+
+      if (photos.length > 0 && targetTurfId) {
+        setUploadingPhotos(true);
+        try {
+          const formData = new FormData();
+          for (const file of photos) {
+            formData.append("images", file);
+          }
+          const uploadRes = await fetch(`/api/turfs/${targetTurfId}/images`, {
+            method: "POST",
+            body: formData,
+            credentials: "include",
+          });
+          if (!uploadRes.ok) {
+            const errData = (await uploadRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            uploadWarning =
+              errData.error || "Turf saved, but photo upload failed.";
+          }
+        } catch {
+          uploadWarning = "Turf saved, but photo upload failed.";
+        } finally {
+          setUploadingPhotos(false);
+        }
+      }
+
+      return { saved, uploadWarning };
+    },
     onMutate: () => {
       setActionError(null);
       setActionMessage(null);
     },
-    onSuccess: (_res, vars) => {
-      setActionMessage(
-        vars.id ? "Turf updated successfully." : "Turf created successfully."
-      );
+    onSuccess: (result, vars) => {
+      const count = vars.photos.length;
+      if (result.uploadWarning) {
+        setActionMessage(
+          vars.id ? "Turf updated." : "Turf created."
+        );
+        setActionError(result.uploadWarning);
+      } else {
+        setActionMessage(
+          vars.id
+            ? count > 0
+              ? `Turf updated and ${count} photo${count === 1 ? "" : "s"} uploaded to Cloudinary (WebP)!`
+              : "Turf updated successfully."
+            : count > 0
+              ? `Turf created with ${count} Cloudinary WebP photo${count === 1 ? "" : "s"}!`
+              : "Turf created successfully."
+        );
+      }
       resetForm();
       void queryClient.invalidateQueries({ queryKey: queryKeys.owner.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.turfs.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.turfs });
     },
     onError: (err) => {
       setActionError(
@@ -274,9 +408,12 @@ export function OwnerDashboardClient() {
       open_hour: Number(form.open_hour),
       close_hour: Number(form.close_hour),
       description: form.description,
-      image_url: form.image_url.trim() === "" ? null : form.image_url.trim(),
     };
-    saveTurfMutation.mutate({ id: editingId, payload });
+    saveTurfMutation.mutate({
+      id: editingId,
+      payload,
+      photos: queuedPhotos.map((p) => p.file),
+    });
   }
 
   if (meQuery.isLoading || (isOwner && (statsQuery.isLoading || turfsQuery.isLoading))) {
@@ -482,14 +619,128 @@ export function OwnerDashboardClient() {
               onChange={(e) => setForm((f) => ({ ...f, close_hour: e.target.value }))}
             />
           </div>
-          <div className="sm:col-span-2 lg:col-span-3 space-y-1.5">
-            <Label htmlFor="turf-image">Image URL (optional)</Label>
-            <Input
-              id="turf-image"
-              placeholder="https://..."
-              value={form.image_url}
-              onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
-            />
+          <div className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Label htmlFor="turf-photos-input">
+                  Turf photos (Cloudinary · auto WebP)
+                </Label>
+                <p className="text-xs text-[#8da397] mt-1">
+                  Upload one or more photos (up to 10, max 10 MB each). Photo #1
+                  becomes the cover image.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {editingId && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const target = turfs.find((t) => t.id === editingId);
+                      if (target) setPhotosTarget(target);
+                    }}
+                  >
+                    Manage existing photos (
+                    {turfs.find((t) => t.id === editingId)?.images?.length ?? 0})
+                  </Button>
+                )}
+                <input
+                  ref={turfPhotosInputRef}
+                  id="turf-photos-input"
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  onChange={handleSelectTurfPhotos}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saveTurfMutation.isPending || uploadingPhotos}
+                  onClick={() => turfPhotosInputRef.current?.click()}
+                >
+                  Choose photos
+                </Button>
+              </div>
+            </div>
+
+            {queuedPhotos.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-1">
+                {queuedPhotos.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className={`rounded-xl border overflow-hidden bg-[#0c1713] ${
+                      idx === 0 ? "border-[#c8ff4d]" : "border-[#1d2f27]"
+                    }`}
+                  >
+                    <div className="relative h-28 w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.previewUrl}
+                        alt={`Selected turf photo ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <span
+                        className={`absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          idx === 0
+                            ? "bg-[#c8ff4d] text-[#081200]"
+                            : "bg-[#050b09]/90 text-[#eef5ef]"
+                        }`}
+                      >
+                        {idx === 0 ? "#1 Cover" : `#${idx + 1}`}
+                      </span>
+                    </div>
+                    <div className="p-2 flex flex-col gap-1.5">
+                      <div className="flex gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={idx === 0}
+                          onClick={() => moveQueuedPhoto(idx, idx - 1)}
+                          className="flex-1 h-7 text-xs px-1.5"
+                          aria-label={`Move photo ${idx + 1} left`}
+                        >
+                          ←
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={idx === queuedPhotos.length - 1}
+                          onClick={() => moveQueuedPhoto(idx, idx + 1)}
+                          className="flex-1 h-7 text-xs px-1.5"
+                          aria-label={`Move photo ${idx + 1} right`}
+                        >
+                          →
+                        </Button>
+                        {idx > 0 && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => moveQueuedPhoto(idx, 0)}
+                            className="h-7 text-[10px] px-2"
+                          >
+                            #1
+                          </Button>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => removeQueuedPhoto(item.id)}
+                        className="h-7 text-[11px] w-full"
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div className="sm:col-span-2 lg:col-span-3 space-y-1.5">
             <Label htmlFor="turf-desc">Description</Label>
@@ -502,12 +753,17 @@ export function OwnerDashboardClient() {
             />
           </div>
           <div>
-            <Button type="submit" disabled={saveTurfMutation.isPending}>
-              {saveTurfMutation.isPending
-                ? "Saving..."
-                : editingId
-                  ? "Update turf"
-                  : "Create turf"}
+            <Button
+              type="submit"
+              disabled={saveTurfMutation.isPending || uploadingPhotos}
+            >
+              {uploadingPhotos
+                ? "Uploading photos..."
+                : saveTurfMutation.isPending
+                  ? "Saving..."
+                  : editingId
+                    ? "Update turf"
+                    : "Create turf"}
             </Button>
           </div>
         </form>
