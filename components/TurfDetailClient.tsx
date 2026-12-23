@@ -64,6 +64,9 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
   const currentUser = meQuery.data?.user ?? null;
   const isBlockedRole =
     currentUser?.role === "owner" || currentUser?.role === "admin";
+  const needsProfile = Boolean(
+    currentUser && currentUser.role === "player" && !currentUser.profile_completed
+  );
 
   useEffect(() => {
     const today = getTodayLocalDate();
@@ -151,6 +154,12 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
       setConfirmOpen(false);
       if (err instanceof ApiError && err.status === 401) {
         router.push(`/login?next=${encodeURIComponent(`/turfs/${turfId}`)}`);
+        return;
+      }
+      if (err instanceof ApiError && err.status === 403 && err.message.toLowerCase().includes("profile")) {
+        router.push(
+          `/profile?required=booking&next=${encodeURIComponent(`/turfs/${turfId}`)}`
+        );
         return;
       }
       setActionError(
@@ -391,32 +400,58 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
                 })}
               </div>
 
-              <div className="pt-4 border-t border-dashed border-[#1d2f27] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <p className="text-sm text-[#eef5ef]">
-                  {isBlockedRole
-                    ? `Signed in as ${currentUser?.role} — only player accounts can book a turf.`
-                    : selectedHour === null
-                      ? "Pick a free hour to book your game."
-                      : `${date} · ${formatHourRange(selectedHour)} · ${formatMoney(turf.price_per_hour)}`}
-                </p>
-                <Button
-                  type="button"
-                  size="lg"
-                  disabled={selectedHour === null || bookingBusy || isBlockedRole}
-                  onClick={() => {
-                    if (!currentUser) {
-                      router.push(`/login?next=${encodeURIComponent(`/turfs/${turfId}`)}`);
-                      return;
-                    }
-                    setConfirmOpen(true);
-                  }}
-                >
-                  {isBlockedRole
-                    ? "Players only"
-                    : bookMutation.isPending
-                      ? "Booking..."
-                      : "Book this slot"}
-                </Button>
+              <div className="pt-4 border-t border-dashed border-[#1d2f27] flex flex-col gap-3">
+                {needsProfile && (
+                  <div className="rounded-2xl border border-[#fff4cf]/40 bg-[#fff4cf]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-[#fff4cf]">
+                    <span>
+                      <strong>Almost ready to play!</strong> Add your phone
+                      number and city/area in your profile before booking a slot.
+                    </span>
+                    <Link
+                      href={`/profile?required=booking&next=${encodeURIComponent(`/turfs/${turfId}`)}`}
+                      className="shrink-0 inline-flex justify-center rounded-full bg-[#c8ff4d] px-4 py-1.5 text-xs font-bold text-[#081200]"
+                    >
+                      Complete profile
+                    </Link>
+                  </div>
+                )}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <p className="text-sm text-[#eef5ef]">
+                    {isBlockedRole
+                      ? `Signed in as ${currentUser?.role} — only player accounts can book a turf.`
+                      : needsProfile
+                        ? "Complete your profile first to unlock booking."
+                        : selectedHour === null
+                          ? "Pick a free hour to book your game."
+                          : `${date} · ${formatHourRange(selectedHour)} · ${formatMoney(turf.price_per_hour)}`}
+                  </p>
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={selectedHour === null || bookingBusy || isBlockedRole}
+                    onClick={() => {
+                      if (!currentUser) {
+                        router.push(`/login?next=${encodeURIComponent(`/turfs/${turfId}`)}`);
+                        return;
+                      }
+                      if (needsProfile) {
+                        router.push(
+                          `/profile?required=booking&next=${encodeURIComponent(`/turfs/${turfId}`)}`
+                        );
+                        return;
+                      }
+                      setConfirmOpen(true);
+                    }}
+                  >
+                    {isBlockedRole
+                      ? "Players only"
+                      : needsProfile
+                        ? "Complete profile to book"
+                        : bookMutation.isPending
+                          ? "Booking..."
+                          : "Book this slot"}
+                  </Button>
+                </div>
               </div>
 
               {/* Booking Confirmation Dialog (shadcn/ui) */}

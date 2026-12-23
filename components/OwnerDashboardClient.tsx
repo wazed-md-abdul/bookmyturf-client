@@ -274,6 +274,7 @@ export function OwnerDashboardClient() {
     <DashboardShell
       role="owner"
       userName={user?.name}
+      avatarUrl={user?.avatar_url}
       title="Owner"
       accent="Dashboard"
       subtitle="Manage your football grounds, approve paid bookings, and track revenue."
@@ -282,6 +283,7 @@ export function OwnerDashboardClient() {
         { id: "form", label: editingId ? "Edit turf" : "Add turf", href: "#owner-form" },
         { id: "turfs", label: "My turfs", href: "#owner-turfs" },
         { id: "bookings", label: "Bookings", href: "#owner-bookings" },
+        { id: "profile", label: "Edit profile", href: "/profile" },
       ]}
     >
       {/* Scoreboard Stats */}

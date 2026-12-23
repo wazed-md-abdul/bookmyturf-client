@@ -37,8 +37,19 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     : `/register${rawNext ? `?next=${encodeURIComponent(getSafeNextPath(rawNext))}` : ""}`;
 
   const finishAuth = useCallback(
-    (user: User) => {
+    (user: User, meta?: { isNewUser?: boolean }) => {
       queryClient.setQueryData(queryKeys.auth.me, { user });
+
+      // Redirect brand-new Google users straight to complete their profile
+      if (meta?.isNewUser) {
+        const nextQuery = rawNext
+          ? `&next=${encodeURIComponent(getSafeNextPath(rawNext, getDashboardPath(user.role)))}`
+          : "";
+        router.push(`/profile?welcome=1${nextQuery}`);
+        router.refresh();
+        return;
+      }
+
       const target = rawNext
         ? getSafeNextPath(rawNext, getDashboardPath(user.role))
         : getDashboardPath(user.role);

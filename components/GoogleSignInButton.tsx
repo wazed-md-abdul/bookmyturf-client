@@ -71,7 +71,7 @@ export function GoogleSignInButton({
   onError,
 }: {
   mode: "login" | "register";
-  onSuccess: (user: User) => void;
+  onSuccess: (user: User, meta?: { isNewUser?: boolean }) => void;
   onError: (message: string) => void;
 }) {
   const buttonRef = useRef<HTMLDivElement | null>(null);
@@ -90,12 +90,12 @@ export function GoogleSignInButton({
 
   const googleMutation = useMutation({
     mutationFn: (idToken: string) =>
-      apiFetch<{ user: User }>("/auth/google", {
+      apiFetch<{ user: User; isNewUser?: boolean }>("/auth/google", {
         method: "POST",
         body: JSON.stringify({ idToken }),
       }),
     onSuccess: (res) => {
-      onSuccess(res.user);
+      onSuccess(res.user, { isNewUser: res.isNewUser });
     },
     onError: (err) => {
       onError(

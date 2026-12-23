@@ -218,14 +218,32 @@ function NavbarContent() {
                     role="menu"
                     className="absolute right-0 top-[calc(100%+12px)] w-56 rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-2"
                   >
-                    <div className="px-3.5 py-2.5 border-b border-[#1d2f27] mb-1.5">
-                      <p className="text-sm font-semibold text-[#eef5ef] truncate">
-                        {user.name}
-                      </p>
-                      <span className="mt-1 inline-block rounded-full bg-[#c8ff4d] px-2.5 py-0.5 text-[11px] font-bold capitalize text-[#081200]">
-                        {user.role}
-                      </span>
+                    <div className="px-3.5 py-2.5 border-b border-[#1d2f27] mb-1.5 flex items-center gap-3">
+                      {user.avatar_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={user.avatar_url}
+                          alt={user.name}
+                          className="h-9 w-9 rounded-full object-cover border border-[#c8ff4d]/40 shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#eef5ef] truncate">
+                          {user.name}
+                        </p>
+                        <span className="mt-1 inline-block rounded-full bg-[#c8ff4d] px-2.5 py-0.5 text-[11px] font-bold capitalize text-[#081200]">
+                          {user.role}
+                        </span>
+                      </div>
                     </div>
+                    <Link
+                      href="/profile"
+                      role="menuitem"
+                      onClick={() => setAccountOpen(false)}
+                      className="block rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#eef5ef] hover:bg-[#162720] transition-colors"
+                    >
+                      Edit profile
+                    </Link>
                     <Link
                       href={dashboardHref}
                       role="menuitem"
@@ -322,6 +340,13 @@ function NavbarContent() {
                       {user.role}
                     </span>
                   </div>
+                  <Link
+                    href="/profile"
+                    onClick={() => setMenuOpen(false)}
+                    className="block w-full rounded-full border border-[#1d2f27] bg-[#0c1713] py-3.5 text-center text-[15px] font-semibold text-[#eef5ef]"
+                  >
+                    Edit profile
+                  </Link>
                   <button
                     type="button"
                     disabled={logoutMutation.isPending}

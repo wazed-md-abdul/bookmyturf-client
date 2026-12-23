@@ -176,6 +176,7 @@ export function AdminDashboardClient() {
     <DashboardShell
       role="admin"
       userName={me?.name}
+      avatarUrl={me?.avatar_url}
       title="Admin"
       accent="Control"
       subtitle="Manage user roles, account access, and payments."
@@ -183,6 +184,7 @@ export function AdminDashboardClient() {
         { id: "stats", label: "Overview", href: "#admin-stats" },
         { id: "users", label: "Users", href: "#admin-users" },
         { id: "payments", label: "Payments", href: "#admin-payments" },
+        { id: "profile", label: "Edit profile", href: "/profile" },
       ]}
     >
       {/* Scoreboard Stats */}

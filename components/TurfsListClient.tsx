@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/auth";
 import { queryKeys } from "@/lib/queryKeys";
@@ -27,26 +27,79 @@ const CHECKLIST_NOTES = [
 ] as const;
 
 export function TurfsListClient() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const initialArea = searchParams.get("area") ?? "";
-  const initialSize = searchParams.get("size") ?? "";
-  const initialSearch = searchParams.get("search") ?? "";
+  const urlArea = searchParams.get("area") ?? "";
+  const urlSize = searchParams.get("size") ?? "";
+  const urlSearch = searchParams.get("search") ?? "";
+  const urlSort = searchParams.get("sort") || "newest";
+  const urlPage = Math.max(1, Number(searchParams.get("page") || "1") || 1);
   const hintDate = searchParams.get("date") ?? "";
   const hintHour = searchParams.get("hour") ?? "";
 
-  const [searchInput, setSearchInput] = useState(initialSearch);
-  const [search, setSearch] = useState(initialSearch);
-  const [area, setArea] = useState(initialArea);
-  const [size, setSize] = useState(initialSize);
-  const [sort, setSort] = useState("newest");
-  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [areaInput, setAreaInput] = useState(urlArea);
 
+  // Keep input boxes synced whenever URL params change from navigation
+  useEffect(() => {
+    setSearchInput(urlSearch);
+  }, [urlSearch]);
+
+  useEffect(() => {
+    setAreaInput(urlArea);
+  }, [urlArea]);
+
+  const updateUrl = useCallback(
+    (patch: {
+      search?: string;
+      area?: string;
+      size?: string;
+      sort?: string;
+      page?: number;
+      clearDateHint?: boolean;
+    }) => {
+      const next = new URLSearchParams(searchParams.toString());
+
+      const setOrDelete = (key: string, value: string | undefined) => {
+        if (value === undefined) return;
+        const trimmed = value.trim();
+        if (trimmed) next.set(key, trimmed);
+        else next.delete(key);
+      };
+
+      setOrDelete("search", patch.search);
+      setOrDelete("area", patch.area);
+      setOrDelete("size", patch.size);
+
+      if (patch.sort !== undefined) {
+        if (patch.sort && patch.sort !== "newest") next.set("sort", patch.sort);
+        else next.delete("sort");
+      }
+
+      if (patch.page !== undefined) {
+        if (patch.page > 1) next.set("page", String(patch.page));
+        else next.delete("page");
+      }
+
+      if (patch.clearDateHint) {
+        next.delete("date");
+        next.delete("hour");
+      }
+
+      const qs = next.toString();
+      router.replace(qs ? `/turfs?${qs}` : "/turfs", { scroll: false });
+    },
+    [router, searchParams]
+  );
+
+  // Query always reads directly from URL params so links like /turfs?size=5-a-side
+  // never show stale state when navigating back and forth.
   const filters = {
-    search: search.trim(),
-    area: area.trim(),
-    size,
-    sort,
-    page,
+    search: urlSearch.trim(),
+    area: urlArea.trim(),
+    size: urlSize.trim(),
+    sort: urlSort,
+    page: urlPage,
   };
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
@@ -63,7 +116,6 @@ export function TurfsListClient() {
         `/turfs?${params.toString()}`
       );
     },
-    placeholderData: keepPreviousData,
   });
 
   const turfs = data?.turfs ?? [];
@@ -76,17 +128,13 @@ export function TurfsListClient() {
 
   function handleSearchSubmit(e: FormEvent) {
     e.preventDefault();
-    setPage(1);
-    setSearch(searchInput);
+    updateUrl({ search: searchInput, area: areaInput, page: 1 });
   }
 
   function handleReset() {
     setSearchInput("");
-    setSearch("");
-    setArea("");
-    setSize("");
-    setSort("newest");
-    setPage(1);
+    setAreaInput("");
+    router.replace("/turfs", { scroll: false });
   }
 
   function buildTurfHref(turfId: number): string {
@@ -115,12 +163,26 @@ export function TurfsListClient() {
             Filter by area, pitch size, or price — then pick any turf to choose
             your match time.
           </p>
-          {(hintDate || hintHour) && (
-            <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#fff4cf]/35 bg-[#fff4cf]/10 px-3 py-1 text-xs font-semibold text-[#fff4cf]">
-              Carrying preference:
-              {hintDate ? ` ${hintDate}` : ""}
-              {hintHour ? ` · ${String(hintHour).padStart(2, "0")}:00` : ""}
-            </p>
+          {(filters.size || filters.area || hintDate || hintHour) && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {filters.size && (
+                <span className="inline-flex items-center rounded-full border border-[#c8ff4d]/40 bg-[#c8ff4d]/10 px-3 py-1 text-xs font-semibold text-[#c8ff4d]">
+                  Size: {filters.size}
+                </span>
+              )}
+              {filters.area && (
+                <span className="inline-flex items-center rounded-full border border-[#c8ff4d]/40 bg-[#c8ff4d]/10 px-3 py-1 text-xs font-semibold text-[#c8ff4d]">
+                  Area: {filters.area}
+                </span>
+              )}
+              {(hintDate || hintHour) && (
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#fff4cf]/35 bg-[#fff4cf]/10 px-3 py-1 text-xs font-semibold text-[#fff4cf]">
+                  Looking for:
+                  {hintDate ? ` ${hintDate}` : ""}
+                  {hintHour ? ` · ${String(hintHour).padStart(2, "0")}:00` : ""}
+                </span>
+              )}
+            </div>
           )}
         </div>
 
@@ -158,19 +220,22 @@ export function TurfsListClient() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <Input
             type="text"
-            value={area}
+            value={areaInput}
             onChange={(e) => {
-              setArea(e.target.value);
-              setPage(1);
+              const nextArea = e.target.value;
+              setAreaInput(nextArea);
+              updateUrl({ area: nextArea, page: 1 });
             }}
             placeholder="Area (e.g. Mirpur)"
           />
 
           <Select
-            value={size || "__all__"}
+            value={filters.size || "__all__"}
             onValueChange={(value) => {
-              setSize(value === "__all__" ? "" : value);
-              setPage(1);
+              updateUrl({
+                size: value === "__all__" ? "" : value,
+                page: 1,
+              });
             }}
           >
             <SelectTrigger aria-label="Filter by size">
@@ -188,10 +253,9 @@ export function TurfsListClient() {
           </Select>
 
           <Select
-            value={sort}
+            value={filters.sort}
             onValueChange={(value) => {
-              setSort(value);
-              setPage(1);
+              updateUrl({ sort: value, page: 1 });
             }}
           >
             <SelectTrigger aria-label="Sort turfs">
@@ -310,8 +374,8 @@ export function TurfsListClient() {
             <div className="flex items-center justify-center gap-3 pt-2">
               <button
                 type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => p - 1)}
+                disabled={filters.page <= 1}
+                onClick={() => updateUrl({ page: filters.page - 1 })}
                 className="rounded-full border border-[#1d2f27] bg-[#0c1713] px-5 py-2 text-sm font-semibold text-[#eef5ef] disabled:opacity-40 hover:border-[#c8ff4d] cursor-pointer"
               >
                 Previous
@@ -322,8 +386,8 @@ export function TurfsListClient() {
               </span>
               <button
                 type="button"
-                disabled={page >= pagination.totalPages}
-                onClick={() => setPage((p) => p + 1)}
+                disabled={filters.page >= pagination.totalPages}
+                onClick={() => updateUrl({ page: filters.page + 1 })}
                 className="rounded-full border border-[#1d2f27] bg-[#0c1713] px-5 py-2 text-sm font-semibold text-[#eef5ef] disabled:opacity-40 hover:border-[#c8ff4d] cursor-pointer"
               >
                 Next

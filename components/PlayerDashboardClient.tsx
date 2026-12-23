@@ -149,12 +149,14 @@ export function PlayerDashboardClient() {
     <DashboardShell
       role={user?.role ?? "player"}
       userName={user?.name}
+      avatarUrl={user?.avatar_url}
       title="Player"
       accent="Dashboard"
       subtitle="See all your upcoming games, past matches, and payments."
       items={[
         { id: "stats", label: "Overview", href: "#player-stats" },
         { id: "tickets", label: "Match tickets", href: "#player-tickets" },
+        { id: "profile", label: "Edit profile", href: "/profile" },
       ]}
       action={
         <Link
@@ -165,6 +167,20 @@ export function PlayerDashboardClient() {
         </Link>
       }
     >
+      {user && !user.profile_completed && (
+        <div className="rounded-2xl border border-[#fff4cf]/40 bg-[#fff4cf]/10 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-[#fff4cf]">
+          <span>
+            <strong>Finish your profile to book a game.</strong> Add your phone
+            number and area so ground owners can reach you.
+          </span>
+          <Link
+            href="/profile?required=booking"
+            className="shrink-0 inline-flex justify-center rounded-full bg-[#c8ff4d] px-5 py-2 text-xs font-bold text-[#081200]"
+          >
+            Complete profile
+          </Link>
+        </div>
+      )}
       {paymentQuery === "success" && (
         <div className="rounded-2xl border border-[#c8ff4d]/45 bg-[#c8ff4d]/10 px-5 py-4 text-sm text-[#eef5ef]">
           <strong>Payment received!</strong> Your booking is now Paid and waiting

@@ -17,6 +17,7 @@ interface TeamSheetItem {
 export function DashboardShell({
   role,
   userName,
+  avatarUrl,
   title,
   accent,
   subtitle,
@@ -26,6 +27,7 @@ export function DashboardShell({
 }: {
   role: Role;
   userName?: string;
+  avatarUrl?: string | null;
   title: string;
   accent: string;
   subtitle: string;
@@ -33,29 +35,54 @@ export function DashboardShell({
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const initials = (userName || "U")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6 lg:gap-8 page-enter">
       {/* Team-sheet sidebar */}
       <aside className="lg:sticky lg:top-[96px] self-start rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 space-y-5">
-        <div className="border-b border-dashed border-[#1d2f27] pb-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#c8ff4d]">
-            Team Sheet · {role}
-          </p>
-          <p className="mt-1.5 text-lg font-bold text-[#eef5ef] truncate">
-            {userName || "Account"}
-          </p>
+        <div className="border-b border-dashed border-[#1d2f27] pb-4 flex items-center gap-3">
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={avatarUrl}
+              alt={userName || "Profile picture"}
+              className="h-11 w-11 rounded-full object-cover border border-[#c8ff4d]/40 shrink-0"
+            />
+          ) : (
+            <div className="h-11 w-11 rounded-full bg-[#162720] border border-[#1d2f27] flex items-center justify-center text-sm font-bold text-[#c8ff4d] shrink-0">
+              {initials || "U"}
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#c8ff4d]">
+              Team Sheet · {role}
+            </p>
+            <p className="mt-1 text-base font-bold text-[#eef5ef] truncate">
+              {userName || "Account"}
+            </p>
+          </div>
         </div>
 
         <nav aria-label="Dashboard sections" className="flex lg:flex-col gap-2 overflow-x-auto pb-1 lg:pb-0">
-          {items.map((item) => (
-            <a
-              key={item.id}
-              href={item.href}
-              className="shrink-0 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm font-medium text-[#c3d3ca] hover:border-[#c8ff4d] hover:text-[#c8ff4d] transition-colors"
-            >
-              {item.label}
-            </a>
-          ))}
+          {items.map((item) => {
+            const cls =
+              "shrink-0 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm font-medium text-[#c3d3ca] hover:border-[#c8ff4d] hover:text-[#c8ff4d] transition-colors";
+            return item.href.startsWith("/") ? (
+              <Link key={item.id} href={item.href} className={cls}>
+                {item.label}
+              </Link>
+            ) : (
+              <a key={item.id} href={item.href} className={cls}>
+                {item.label}
+              </a>
+            );
+          })}
         </nav>
 
         <div className="pt-2 border-t border-[#1d2f27] flex flex-col gap-2">
