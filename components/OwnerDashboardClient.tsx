@@ -12,6 +12,25 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
 const EMPTY_FORM = {
   name: "",
@@ -46,6 +65,7 @@ export function OwnerDashboardClient() {
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Turf | null>(null);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
@@ -139,11 +159,13 @@ export function OwnerDashboardClient() {
       setBusyId(id);
     },
     onSuccess: () => {
+      setDeleteTarget(null);
       setActionMessage("Turf deleted.");
       void queryClient.invalidateQueries({ queryKey: queryKeys.owner.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.turfs.all });
     },
     onError: (err) => {
+      setDeleteTarget(null);
       setActionError(err instanceof ApiError ? err.message : "Could not delete turf.");
     },
     onSettled: () => {
@@ -310,84 +332,106 @@ export function OwnerDashboardClient() {
           onSubmit={handleSaveTurf}
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
         >
-          <input
-            required
-            placeholder="Turf name"
-            value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-          />
-          <input
-            required
-            placeholder="Area (e.g. Mirpur)"
-            value={form.area}
-            onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-          />
-          <select
-            value={form.size}
-            onChange={(e) => setForm((f) => ({ ...f, size: e.target.value }))}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-          >
-            <option value="5-a-side">5-a-side</option>
-            <option value="6-a-side">6-a-side</option>
-            <option value="7-a-side">7-a-side</option>
-            <option value="11-a-side">11-a-side</option>
-          </select>
-          <input
-            required
-            type="number"
-            min="0"
-            placeholder="Price per hour (BDT)"
-            value={form.price_per_hour}
-            onChange={(e) => setForm((f) => ({ ...f, price_per_hour: e.target.value }))}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-          />
-          <input
-            required
-            type="number"
-            min="0"
-            max="23"
-            placeholder="Open hour (0-23)"
-            value={form.open_hour}
-            onChange={(e) => setForm((f) => ({ ...f, open_hour: e.target.value }))}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-          />
-          <input
-            required
-            type="number"
-            min="1"
-            max="24"
-            placeholder="Close hour (1-24)"
-            value={form.close_hour}
-            onChange={(e) => setForm((f) => ({ ...f, close_hour: e.target.value }))}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-          />
-          <input
-            placeholder="Image URL (optional, https://...)"
-            value={form.image_url}
-            onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
-            className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-          />
-          <textarea
-            rows={2}
-            placeholder="Short description (mention lights, parking, washrooms)"
-            value={form.description}
-            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-          />
-          <div>
-            <button
-              type="submit"
-              disabled={saveTurfMutation.isPending}
-              className="rounded-full bg-[#c8ff4d] px-6 py-2.5 text-sm font-bold text-[#0a1400] hover:brightness-95 disabled:opacity-50 cursor-pointer"
+          <div className="space-y-1.5">
+            <Label htmlFor="turf-name">Turf name</Label>
+            <Input
+              id="turf-name"
+              required
+              placeholder="Turf name"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="turf-area">Area</Label>
+            <Input
+              id="turf-area"
+              required
+              placeholder="Area (e.g. Mirpur)"
+              value={form.area}
+              onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="turf-size">Pitch size</Label>
+            <Select
+              value={form.size}
+              onValueChange={(value) => setForm((f) => ({ ...f, size: value }))}
             >
+              <SelectTrigger id="turf-size">
+                <SelectValue placeholder="Select size" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="5-a-side">5-a-side</SelectItem>
+                <SelectItem value="6-a-side">6-a-side</SelectItem>
+                <SelectItem value="7-a-side">7-a-side</SelectItem>
+                <SelectItem value="11-a-side">11-a-side</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="turf-price">Price per hour (BDT)</Label>
+            <Input
+              id="turf-price"
+              required
+              type="number"
+              min="0"
+              placeholder="1200"
+              value={form.price_per_hour}
+              onChange={(e) => setForm((f) => ({ ...f, price_per_hour: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="turf-open">Open hour (0–23)</Label>
+            <Input
+              id="turf-open"
+              required
+              type="number"
+              min="0"
+              max="23"
+              value={form.open_hour}
+              onChange={(e) => setForm((f) => ({ ...f, open_hour: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="turf-close">Close hour (1–24)</Label>
+            <Input
+              id="turf-close"
+              required
+              type="number"
+              min="1"
+              max="24"
+              value={form.close_hour}
+              onChange={(e) => setForm((f) => ({ ...f, close_hour: e.target.value }))}
+            />
+          </div>
+          <div className="sm:col-span-2 lg:col-span-3 space-y-1.5">
+            <Label htmlFor="turf-image">Image URL (optional)</Label>
+            <Input
+              id="turf-image"
+              placeholder="https://..."
+              value={form.image_url}
+              onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
+            />
+          </div>
+          <div className="sm:col-span-2 lg:col-span-3 space-y-1.5">
+            <Label htmlFor="turf-desc">Description</Label>
+            <Textarea
+              id="turf-desc"
+              rows={2}
+              placeholder="Short description (mention lights, parking, washrooms)"
+              value={form.description}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            />
+          </div>
+          <div>
+            <Button type="submit" disabled={saveTurfMutation.isPending}>
               {saveTurfMutation.isPending
                 ? "Saving..."
                 : editingId
                   ? "Update turf"
                   : "Create turf"}
-            </button>
+            </Button>
           </div>
         </form>
       </section>
@@ -441,14 +485,15 @@ export function OwnerDashboardClient() {
                   >
                     Edit
                   </button>
-                  <button
+                  <Button
                     type="button"
+                    variant="destructive"
+                    size="sm"
                     disabled={busyId === turf.id}
-                    onClick={() => deleteTurfMutation.mutate(turf.id)}
-                    className="rounded-full border border-red-400/40 px-4 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/10 disabled:opacity-50 cursor-pointer"
+                    onClick={() => setDeleteTarget(turf)}
                   >
                     Delete
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -465,18 +510,24 @@ export function OwnerDashboardClient() {
           >
             Incoming Bookings
           </h2>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3.5 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+          <Select
+            value={statusFilter || "__all__"}
+            onValueChange={(value) =>
+              setStatusFilter(value === "__all__" ? "" : value)
+            }
           >
-            <option value="">All statuses</option>
-            <option value="Pending">Pending</option>
-            <option value="Paid">Paid</option>
-            <option value="Approved">Approved</option>
-            <option value="Completed">Completed</option>
-            <option value="Cancelled">Cancelled</option>
-          </select>
+            <SelectTrigger aria-label="Filter bookings by status" className="h-10 w-44">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All statuses</SelectItem>
+              <SelectItem value="Pending">Pending</SelectItem>
+              <SelectItem value="Paid">Paid</SelectItem>
+              <SelectItem value="Approved">Approved</SelectItem>
+              <SelectItem value="Completed">Completed</SelectItem>
+              <SelectItem value="Cancelled">Cancelled</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {bookingsQuery.isLoading ? (
@@ -555,6 +606,44 @@ export function OwnerDashboardClient() {
           </div>
         )}
       </section>
+
+      {/* Delete Turf Confirmation Dialog (shadcn/ui) */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete turf?</DialogTitle>
+            <DialogDescription>
+              This permanently removes{" "}
+              <strong className="text-[#eef5ef]">{deleteTarget?.name}</strong>.
+              Turfs with existing bookings cannot be deleted.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+            >
+              Keep turf
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleteTurfMutation.isPending}
+              onClick={() => {
+                if (deleteTarget) deleteTurfMutation.mutate(deleteTarget.id);
+              }}
+            >
+              {deleteTurfMutation.isPending ? "Deleting..." : "Yes, delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }

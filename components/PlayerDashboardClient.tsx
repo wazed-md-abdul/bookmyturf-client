@@ -13,6 +13,15 @@ import { MatchTicketCard } from "@/components/MatchTicketCard";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export function PlayerDashboardClient() {
   const router = useRouter();
@@ -23,6 +32,7 @@ export function PlayerDashboardClient() {
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
@@ -78,10 +88,12 @@ export function PlayerDashboardClient() {
       setBusyId(bookingId);
     },
     onSuccess: () => {
+      setCancelTarget(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.bookings.mine });
       void queryClient.invalidateQueries({ queryKey: queryKeys.turfs.all });
     },
     onError: (err) => {
+      setCancelTarget(null);
       setActionError(
         err instanceof ApiError ? err.message : "Could not cancel booking."
       );
@@ -237,14 +249,16 @@ export function PlayerDashboardClient() {
                           </button>
                         )}
                         {canCancel && (
-                          <button
+                          <Button
                             type="button"
+                            variant="destructive"
+                            size="sm"
                             disabled={isBusy}
-                            onClick={() => cancelMutation.mutate(booking.id)}
-                            className="w-full rounded-full border border-red-400/40 px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/10 disabled:opacity-50 cursor-pointer"
+                            onClick={() => setCancelTarget(booking)}
+                            className="w-full"
                           >
                             Cancel
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </>
@@ -279,6 +293,53 @@ export function PlayerDashboardClient() {
           </div>
         )}
       </section>
+
+      {/* Cancel Booking Confirmation Dialog (shadcn/ui) */}
+      <Dialog
+        open={Boolean(cancelTarget)}
+        onOpenChange={(open) => {
+          if (!open) setCancelTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel this booking?</DialogTitle>
+            <DialogDescription>
+              This frees the slot so other teams can book it. This action cannot
+              be undone.
+            </DialogDescription>
+          </DialogHeader>
+          {cancelTarget && (
+            <div className="rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4 text-sm space-y-1">
+              <p className="font-bold text-[#c8ff4d]">
+                {cancelTarget.turf_name || `Turf #${cancelTarget.turf_id}`}
+              </p>
+              <p className="text-[#eef5ef]">
+                {cancelTarget.date} · {formatHourRange(cancelTarget.hour)}
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCancelTarget(null)}
+            >
+              Keep booking
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelMutation.isPending}
+              onClick={() => {
+                if (cancelTarget) cancelMutation.mutate(cancelTarget.id);
+              }}
+            >
+              {cancelMutation.isPending ? "Cancelling..." : "Yes, cancel booking"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }

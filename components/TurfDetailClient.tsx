@@ -12,6 +12,17 @@ import { MatchTicketCard } from "@/components/MatchTicketCard";
 import { PitchBackdrop } from "@/components/PitchBackdrop";
 import { PitchDivider } from "@/components/PitchDivider";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const FACILITIES_CHECKLIST = [
   "Floodlight brightness & evening backup",
@@ -42,6 +53,17 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [pendingBooking, setPendingBooking] = useState<Booking | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const meQuery = useQuery({
+    queryKey: queryKeys.auth.me,
+    queryFn: () => apiFetch<{ user: User }>("/auth/me"),
+    retry: false,
+  });
+
+  const currentUser = meQuery.data?.user ?? null;
+  const isBlockedRole =
+    currentUser?.role === "owner" || currentUser?.role === "admin";
 
   useEffect(() => {
     const today = getTodayLocalDate();
@@ -113,6 +135,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
       });
     },
     onSuccess: (res, hour) => {
+      setConfirmOpen(false);
       setPendingBooking(res.booking);
       setSelectedHour(null);
       setActionError(null);
@@ -125,6 +148,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.bookings.mine });
     },
     onError: (err) => {
+      setConfirmOpen(false);
       if (err instanceof ApiError && err.status === 401) {
         router.push(`/login?next=${encodeURIComponent(`/turfs/${turfId}`)}`);
         return;
@@ -259,14 +283,9 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
               </p>
             </div>
 
-            <div>
-              <label
-                htmlFor="slot-date"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#8da397] mb-1"
-              >
-                Match Date
-              </label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="slot-date">Match Date</Label>
+              <Input
                 id="slot-date"
                 type="date"
                 value={date}
@@ -278,7 +297,7 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
                   setActionSuccess(null);
                   setActionError(null);
                 }}
-                className="rounded-xl border border-[#1d2f27] bg-[#050b09]/90 px-4 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+                className="bg-[#050b09]/90"
               />
             </div>
           </div>
@@ -374,22 +393,71 @@ export function TurfDetailClient({ turfId }: { turfId: string }) {
 
               <div className="pt-4 border-t border-dashed border-[#1d2f27] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <p className="text-sm text-[#eef5ef]">
-                  {selectedHour === null
-                    ? "Select a free hour to reserve your slot."
-                    : `${date} · ${formatHourRange(selectedHour)} · ${formatMoney(turf.price_per_hour)}`}
+                  {isBlockedRole
+                    ? `Signed in as ${currentUser?.role} — only player accounts can book a turf.`
+                    : selectedHour === null
+                      ? "Select a free hour to reserve your slot."
+                      : `${date} · ${formatHourRange(selectedHour)} · ${formatMoney(turf.price_per_hour)}`}
                 </p>
-                <button
+                <Button
                   type="button"
-                  disabled={selectedHour === null || bookingBusy}
+                  size="lg"
+                  disabled={selectedHour === null || bookingBusy || isBlockedRole}
                   onClick={() => {
-                    if (selectedHour !== null)
-                      bookMutation.mutate(selectedHour);
+                    if (!currentUser) {
+                      router.push(`/login?next=${encodeURIComponent(`/turfs/${turfId}`)}`);
+                      return;
+                    }
+                    setConfirmOpen(true);
                   }}
-                  className="rounded-full bg-[#c8ff4d] px-8 py-3 text-sm font-bold text-[#0a1400] hover:brightness-95 transition disabled:opacity-35 cursor-pointer"
                 >
-                  {bookMutation.isPending ? "Reserving..." : "Book this slot"}
-                </button>
+                  {isBlockedRole
+                    ? "Players only"
+                    : bookMutation.isPending
+                      ? "Reserving..."
+                      : "Book this slot"}
+                </Button>
               </div>
+
+              {/* Booking Confirmation Dialog (shadcn/ui) */}
+              <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Confirm slot hold</DialogTitle>
+                    <DialogDescription>
+                      This reserves the slot for 10 minutes while you complete
+                      online payment with Stripe.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4 text-sm space-y-1.5">
+                    <p className="font-bold text-[#c8ff4d]">{turf.name}</p>
+                    <p className="text-[#eef5ef]">
+                      {date} · {selectedHour !== null ? formatHourRange(selectedHour) : ""}
+                    </p>
+                    <p className="scoreboard-num text-2xl text-[#fff4cf] pt-1">
+                      {formatMoney(turf.price_per_hour)}
+                    </p>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setConfirmOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={selectedHour === null || bookMutation.isPending}
+                      onClick={() => {
+                        if (selectedHour !== null) bookMutation.mutate(selectedHour);
+                      }}
+                    >
+                      {bookMutation.isPending ? "Reserving..." : "Confirm & hold slot"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </>
           )}
         </div>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/auth";
 
 const QUICK_SPLITS = [
@@ -41,15 +43,15 @@ export function PriceSplitCalculator({
       </div>
 
       <div className="space-y-5">
-        <div>
-          <label
+        <div className="space-y-2">
+          <Label
             htmlFor="split-price"
-            className="flex justify-between text-xs font-semibold uppercase tracking-wider text-[#8da397] mb-2"
+            className="flex justify-between w-full"
           >
             <span>Hourly turf price (৳)</span>
             <span className="text-[#eef5ef]">{formatMoney(safePrice)}</span>
-          </label>
-          <input
+          </Label>
+          <Input
             id="split-price"
             type="number"
             min={0}
@@ -57,7 +59,6 @@ export function PriceSplitCalculator({
             step={100}
             value={safePrice}
             onChange={(e) => setPrice(Number(e.target.value))}
-            className="w-full rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-3 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
           />
         </div>
 

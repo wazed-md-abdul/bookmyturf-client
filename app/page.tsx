@@ -12,7 +12,7 @@ import { Navbar } from "@/components/Navbar";
 import { PitchBackdrop } from "@/components/PitchBackdrop";
 import { PitchDivider } from "@/components/PitchDivider";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
-import { StadiumLights } from "@/components/StadiumLights";
+import { StadiumLightBeams, StadiumLights } from "@/components/StadiumLights";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { FormationBoard } from "@/components/home/FormationBoard";
 import { HomeInfoSections } from "@/components/home/HomeInfoSections";
@@ -29,7 +29,7 @@ gsap.registerPlugin(ScrollTrigger);
 const DAYS = ["Today", "Tomorrow", "Day after"] as const;
 const STEPS = [
   ["01 · Pick", "Choose a turf, a day, and a free hour under the lights."],
-  ["02 · Pay", "Pay online via SSLCommerz. Only the server marks a booking Paid."],
+  ["02 · Pay", "Pay online via Stripe. Only the server marks a booking Paid."],
   ["03 · Play", "The turf owner approves your booking and the pitch is yours."],
 ] as const;
 const FEATURES = [
@@ -219,6 +219,7 @@ export default function Home() {
           </div>
 
           <div ref={stageScrollRef} className="stage" aria-hidden="true">
+            <StadiumLights lit={hour !== null} />
             <div className="pitch" style={{ transformStyle: "preserve-3d" }}>
               <i className="half" />
               <i className="circle" />
@@ -226,7 +227,7 @@ export default function Home() {
               <i className="box bottom" />
               <HeroPitchBall />
             </div>
-            <StadiumLights lit={hour !== null} />
+            <StadiumLightBeams lit={hour !== null} />
           </div>
         </header>
 

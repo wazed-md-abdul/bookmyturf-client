@@ -62,7 +62,7 @@ export function CheckoutResultClient() {
 
         <p className="mt-3 text-sm text-[#8da397] leading-relaxed">
           {isSuccess
-            ? "The server verified your payment with SSLCommerz. Your booking is now marked Paid and waiting for the turf owner to approve it."
+            ? "The server verified your payment with Stripe. Your booking is now marked Paid and waiting for the turf owner to approve it."
             : isFailed
               ? "Your payment was cancelled or could not be verified. Any unpaid Pending hold stays reserved for up to 10 minutes before releasing."
               : "Check your player dashboard for the latest verified status of your booking and payment."}

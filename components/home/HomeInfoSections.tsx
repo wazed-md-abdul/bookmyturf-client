@@ -45,7 +45,7 @@ const MATCH_TIPS = [
 const RULES = [
   ["1-hour slots", "Every booking reserves one full hour in the turf's local time."],
   ["10-minute unpaid hold", "Pending bookings expire and return to the grid automatically if unpaid."],
-  ["Server-verified payment", "Bookings flip to Paid only after server verification with SSLCommerz."],
+  ["Server-verified payment", "Bookings flip to Paid only after server verification with Stripe."],
   ["Owner approval", "Only the turf's owner can mark a Paid booking Approved or Completed."],
   ["Player cancellation", "Players can cancel only their own Pending, Paid, or Approved bookings."],
   ["No double booking", "PostgreSQL locks each active (turf, date, hour) slot with a unique index."],
@@ -53,7 +53,7 @@ const RULES = [
 
 const FAQS = [
   ["How long is one slot?", "Each slot is one hour in the turf's local time."],
-  ["How do I pay?", "Reserve a free slot, then pay online through SSLCommerz from the turf page or your player dashboard."],
+  ["How do I pay?", "Reserve a free slot, then pay online through Stripe from the turf page or your player dashboard."],
   ["What if I do not finish paying?", "Unpaid Pending bookings expire automatically after 10 minutes so the slot opens back up."],
   ["Can two teams book the same hour?", "No. The database blocks double bookings with a partial unique index and returns a conflict error."],
   ["Can I cancel my booking?", "Yes — from your player dashboard you can cancel your own Pending, Paid, or Approved booking."],

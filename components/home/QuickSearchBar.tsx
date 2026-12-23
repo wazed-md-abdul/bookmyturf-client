@@ -2,6 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 function getTodayDateString(): string {
   const now = new Date();
@@ -12,8 +22,7 @@ function getTodayDateString(): string {
 }
 
 /**
- * Home "Find your turf" bar.
- * Sends area to /turfs directly, and carries date/hour as query hints for turf detail pages.
+ * Home "Find your turf" bar using shadcn/ui Input, Select, Label, and Button.
  */
 export function QuickSearchBar({ areas }: { areas: string[] }) {
   const router = useRouter();
@@ -62,20 +71,14 @@ export function QuickSearchBar({ areas }: { areas: string[] }) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label
-              htmlFor="qs-area"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-[#8da397] mb-1.5"
-            >
-              Area
-            </label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="qs-area">Area</Label>
+            <Input
               id="qs-area"
               list="bmt-area-options"
               value={area}
               onChange={(e) => setArea(e.target.value)}
               placeholder="Any area (e.g. Mirpur)"
-              className="w-full rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-3 text-sm text-[#eef5ef] placeholder:text-[#8da397]/60 focus:border-[#c8ff4d] focus:outline-none"
             />
             {areas.length > 0 && (
               <datalist id="bmt-area-options">
@@ -86,49 +89,41 @@ export function QuickSearchBar({ areas }: { areas: string[] }) {
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor="qs-date"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-[#8da397] mb-1.5"
-            >
-              Date
-            </label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="qs-date">Date</Label>
+            <Input
               id="qs-date"
               type="date"
               min={minDate || undefined}
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-3 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="qs-hour"
-              className="block text-[11px] font-semibold uppercase tracking-wider text-[#8da397] mb-1.5"
+          <div className="space-y-1.5">
+            <Label htmlFor="qs-hour">Preferred Time</Label>
+            <Select
+              value={hour || "__all__"}
+              onValueChange={(value) => setHour(value === "__all__" ? "" : value)}
             >
-              Preferred Time
-            </label>
-            <select
-              id="qs-hour"
-              value={hour}
-              onChange={(e) => setHour(e.target.value)}
-              className="w-full rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-3 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
-            >
-              <option value="">Any hour</option>
-              {Array.from({ length: 18 }, (_, i) => i + 6).map((h) => (
-                <option key={h} value={String(h)}>
-                  {String(h).padStart(2, "0")}:00 – {String(h + 1).padStart(2, "0")}:00
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="qs-hour">
+                <SelectValue placeholder="Any hour" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">Any hour</SelectItem>
+                {Array.from({ length: 18 }, (_, i) => i + 6).map((h) => (
+                  <SelectItem key={h} value={String(h)}>
+                    {String(h).padStart(2, "0")}:00 – {String(h + 1).padStart(2, "0")}:00
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="flex items-end">
-            <button type="submit" className="btn w-full !py-3 !text-sm">
+            <Button type="submit" size="lg" className="w-full h-11">
               Search Turfs
-            </button>
+            </Button>
           </div>
         </div>
       </form>

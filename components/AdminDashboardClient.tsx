@@ -12,6 +12,23 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export function AdminDashboardClient() {
   const router = useRouter();
@@ -22,6 +39,7 @@ export function AdminDashboardClient() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [blockTarget, setBlockTarget] = useState<User | null>(null);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
@@ -82,10 +100,12 @@ export function AdminDashboardClient() {
       setBusyId(id);
     },
     onSuccess: (_res, vars) => {
+      setBlockTarget(null);
       setActionMessage(`Updated user #${vars.id}.`);
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all });
     },
     onError: (err) => {
+      setBlockTarget(null);
       setActionError(err instanceof ApiError ? err.message : "Could not update user.");
     },
     onSettled: () => {
@@ -212,23 +232,29 @@ export function AdminDashboardClient() {
             Users
           </h2>
           <div className="flex flex-wrap gap-2">
-            <input
+            <Input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name or email..."
-              className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3.5 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+              className="h-10 w-56"
             />
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="rounded-xl border border-[#1d2f27] bg-[#0c1713] px-3.5 py-2 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
+            <Select
+              value={roleFilter || "__all__"}
+              onValueChange={(value) =>
+                setRoleFilter(value === "__all__" ? "" : value)
+              }
             >
-              <option value="">All roles</option>
-              <option value="player">player</option>
-              <option value="owner">owner</option>
-              <option value="admin">admin</option>
-            </select>
+              <SelectTrigger aria-label="Filter by role" className="h-10 w-36">
+                <SelectValue placeholder="All roles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">All roles</SelectItem>
+                <SelectItem value="player">player</SelectItem>
+                <SelectItem value="owner">owner</SelectItem>
+                <SelectItem value="admin">admin</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -264,43 +290,42 @@ export function AdminDashboardClient() {
                         <div className="text-xs text-[#8da397]">{u.email}</div>
                       </td>
                       <td className="p-4">
-                        <select
+                        <Select
                           disabled={isSelf || isBusy}
                           value={u.role}
-                          onChange={(e) =>
+                          onValueChange={(value) =>
                             updateUserMutation.mutate({
                               id: u.id,
-                              patch: { role: e.target.value as Role },
+                              patch: { role: value as Role },
                             })
                           }
-                          className="rounded-lg border border-[#1d2f27] bg-[#050b09] px-2.5 py-1.5 text-xs text-[#eef5ef] disabled:opacity-50"
                         >
-                          <option value="player">player</option>
-                          <option value="owner">owner</option>
-                          <option value="admin">admin</option>
-                        </select>
+                          <SelectTrigger
+                            aria-label={`Change role for ${u.name}`}
+                            className="h-9 w-28 rounded-lg px-3 text-xs"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="player">player</SelectItem>
+                            <SelectItem value="owner">owner</SelectItem>
+                            <SelectItem value="admin">admin</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </td>
                       <td className="p-4">
                         <StatusBadge status={u.is_blocked ? "Blocked" : "Active"} />
                       </td>
                       <td className="p-4 text-right">
-                        <button
+                        <Button
                           type="button"
+                          variant={u.is_blocked ? "outline" : "destructive"}
+                          size="sm"
                           disabled={isSelf || isBusy}
-                          onClick={() =>
-                            updateUserMutation.mutate({
-                              id: u.id,
-                              patch: { is_blocked: !u.is_blocked },
-                            })
-                          }
-                          className={`rounded-full px-4 py-1.5 text-xs font-semibold border disabled:opacity-40 cursor-pointer ${
-                            u.is_blocked
-                              ? "border-[#c8ff4d]/50 text-[#c8ff4d] hover:bg-[#c8ff4d]/10"
-                              : "border-red-400/40 text-red-200 hover:bg-red-500/10"
-                          }`}
+                          onClick={() => setBlockTarget(u)}
                         >
                           {u.is_blocked ? "Unblock" : "Block"}
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   );
@@ -365,6 +390,51 @@ export function AdminDashboardClient() {
           </div>
         )}
       </section>
+
+      {/* Block / Unblock Confirmation Dialog (shadcn/ui) */}
+      <Dialog
+        open={Boolean(blockTarget)}
+        onOpenChange={(open) => {
+          if (!open) setBlockTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {blockTarget?.is_blocked ? "Unblock user?" : "Block user?"}
+            </DialogTitle>
+            <DialogDescription>
+              {blockTarget?.is_blocked
+                ? `Allow ${blockTarget.name} (${blockTarget.email}) to sign in and use BookMyTurf again.`
+                : `Prevent ${blockTarget?.name} (${blockTarget?.email}) from signing in or calling protected endpoints immediately.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setBlockTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant={blockTarget?.is_blocked ? "default" : "destructive"}
+              disabled={updateUserMutation.isPending}
+              onClick={() => {
+                if (blockTarget) {
+                  updateUserMutation.mutate({
+                    id: blockTarget.id,
+                    patch: { is_blocked: !blockTarget.is_blocked },
+                  });
+                }
+              }}
+            >
+              {blockTarget?.is_blocked ? "Unblock account" : "Block account"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }

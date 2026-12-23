@@ -1,182 +1,244 @@
 "use client";
 
+/**
+ * Real-feel turf floodlights split into two GPU-fast layers:
+ * 1) StadiumLights (z-0, behind pitch): steel masts + angled LED housings + halo bloom
+ * 2) StadiumLightBeams (z-4, above pitch): soft feather-edged CSS cones pouring over the grass
+ * Zero SVG Gaussian blurs and zero hard paper-triangle edges.
+ */
 export function StadiumLights({ lit = false }: { lit?: boolean }) {
   return (
     <div
-      className={`bmt-stage-lights ${lit ? "is-lit" : ""}`}
+      className={`bmt-masts ${lit ? "is-lit" : ""}`}
       aria-hidden="true"
     >
       <style>{`
-        .bmt-stage-lights {
+        .bmt-masts {
           position: absolute;
           inset: 0;
           pointer-events: none;
-          z-index: 3;
+          z-index: 0;
+          contain: layout paint;
         }
 
-        /* Real night-stadium lighting: soft photographic volumetric haze,
-           zero chunky cartoon bulb boxes. */
-        .bmt-stage-lights svg {
+        .bmt-mast-unit {
+          position: absolute;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+
+        .bmt-mast-unit.left {
+          left: 8%;
+          top: 9%;
+        }
+
+        .bmt-mast-unit.right {
+          right: 8%;
+          top: 9%;
+        }
+
+        /* Soft wide atmospheric glow right around the LED lamp head */
+        .bmt-lamp-bloom {
+          position: absolute;
+          top: -62px;
+          left: 50%;
+          width: 190px;
+          height: 150px;
+          transform: translateX(-50%);
+          border-radius: 9999px;
+          background: radial-gradient(
+            ellipse at center,
+            rgba(255, 255, 245, 0.72) 0%,
+            rgba(255, 244, 207, 0.34) 28%,
+            rgba(255, 244, 207, 0.1) 56%,
+            transparent 76%
+          );
+          transition: opacity 0.45s ease;
+          opacity: 0.85;
+        }
+
+        .bmt-masts.is-lit .bmt-lamp-bloom {
+          opacity: 1;
+        }
+
+        /* Sleek angled rectangular turf floodlight head */
+        .bmt-lamp-head {
+          position: relative;
+          width: 58px;
+          height: 20px;
+          border-radius: 4px;
+          padding: 3px;
+          background: linear-gradient(180deg, #27362f 0%, #0d1511 100%);
+          border: 1px solid rgba(130, 155, 142, 0.55);
+          box-shadow: 0 0 18px rgba(255, 250, 224, 0.65);
+          z-index: 2;
+        }
+
+        .bmt-mast-unit.left .bmt-lamp-head {
+          transform: rotate(30deg);
+        }
+
+        .bmt-mast-unit.right .bmt-lamp-head {
+          transform: rotate(-30deg);
+        }
+
+        .bmt-lamp-face {
           width: 100%;
           height: 100%;
-          overflow: visible;
+          border-radius: 2px;
+          background: linear-gradient(90deg, #fffdf2 0%, #ffffff 50%, #fffdf2 100%);
+          box-shadow: 0 0 12px #ffffff, 0 0 26px rgba(255, 244, 207, 0.85);
+          position: relative;
         }
 
-        .bmt-light-layer {
-          transition: opacity 0.7s ease;
-          opacity: 0.78;
-        }
-
-        .bmt-stage-lights.is-lit .bmt-light-layer {
-          opacity: 1;
-        }
-
-        /* Subtle grass surface illumination pool over the tilted pitch */
-        .bmt-turf-wash {
+        /* Subtle vertical housing ribs so it looks like a real stadium LED bank */
+        .bmt-lamp-face::before,
+        .bmt-lamp-face::after {
+          content: "";
           position: absolute;
-          left: 50%;
-          top: 52%;
-          width: 78%;
-          height: 52%;
-          transform: translate(-50%, -50%);
-          background: radial-gradient(
-            ellipse at 50% 48%,
-            rgba(255, 248, 222, 0.2) 0%,
-            rgba(200, 255, 77, 0.1) 38%,
-            transparent 72%
+          top: 0;
+          bottom: 0;
+          width: 1.5px;
+          background: rgba(255, 238, 185, 0.75);
+        }
+        .bmt-lamp-face::before { left: 33%; }
+        .bmt-lamp-face::after { right: 33%; }
+
+        /* Slim tapered steel mast fading softly before the pitch border */
+        .bmt-mast-pole {
+          width: 5px;
+          height: 175px;
+          margin-top: -2px;
+          background: linear-gradient(
+            to bottom,
+            rgba(128, 148, 138, 0.9) 0%,
+            rgba(52, 68, 60, 0.6) 55%,
+            rgba(10, 18, 14, 0) 100%
           );
-          filter: blur(22px);
-          mix-blend-mode: screen;
-          transition: opacity 0.7s ease;
-          opacity: 0.65;
+          clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
         }
 
-        .bmt-stage-lights.is-lit .bmt-turf-wash {
-          opacity: 1;
+        .bmt-mast-unit.left .bmt-mast-pole {
+          transform: rotate(3deg);
+          transform-origin: top center;
+        }
+
+        .bmt-mast-unit.right .bmt-mast-pole {
+          transform: rotate(-3deg);
+          transform-origin: top center;
+        }
+
+        @media (max-width: 820px) {
+          .bmt-mast-unit.left { left: 3%; top: 4%; }
+          .bmt-mast-unit.right { right: 3%; top: 4%; }
+          .bmt-lamp-head { width: 46px; height: 16px; }
+          .bmt-mast-pole { height: 120px; }
         }
       `}</style>
 
-      <div className="bmt-turf-wash" />
+      <div className="bmt-mast-unit left">
+        <div className="bmt-lamp-bloom" />
+        <div className="bmt-lamp-head">
+          <div className="bmt-lamp-face" />
+        </div>
+        <div className="bmt-mast-pole" />
+      </div>
 
-      <svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet">
-        <defs>
-          {/* Soft atmospheric light beam gradients fading naturally in all directions */}
-          <linearGradient id="sl-beam-left" x1="18%" y1="12%" x2="54%" y2="72%">
-            <stop offset="0%" stopColor="#fff9e3" stopOpacity="0.46" />
-            <stop offset="28%" stopColor="#fff3cb" stopOpacity="0.2" />
-            <stop offset="68%" stopColor="#c8ff4d" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="#050b09" stopOpacity="0" />
-          </linearGradient>
+      <div className="bmt-mast-unit right">
+        <div className="bmt-lamp-bloom" />
+        <div className="bmt-lamp-head">
+          <div className="bmt-lamp-face" />
+        </div>
+        <div className="bmt-mast-pole" />
+      </div>
+    </div>
+  );
+}
 
-          <linearGradient id="sl-beam-right" x1="82%" y1="10%" x2="46%" y2="74%">
-            <stop offset="0%" stopColor="#fff9e3" stopOpacity="0.46" />
-            <stop offset="28%" stopColor="#fff3cb" stopOpacity="0.2" />
-            <stop offset="68%" stopColor="#c8ff4d" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="#050b09" stopOpacity="0" />
-          </linearGradient>
+/**
+ * Feather-edged atmospheric light cones floating cleanly OVER the pitch.
+ * Uses pure CSS radial gradients — zero hard polygon edges, zero blur() lag.
+ */
+export function StadiumLightBeams({ lit = false }: { lit?: boolean }) {
+  return (
+    <div
+      className={`bmt-light-beams ${lit ? "is-lit" : ""}`}
+      aria-hidden="true"
+    >
+      <style>{`
+        .bmt-light-beams {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          z-index: 4;
+          contain: layout paint;
+          opacity: 0.78;
+          transition: opacity 0.45s ease;
+        }
 
-          <linearGradient id="sl-beam-far" x1="50%" y1="6%" x2="50%" y2="68%">
-            <stop offset="0%" stopColor="#fffbe8" stopOpacity="0.22" />
-            <stop offset="50%" stopColor="#fff4cf" stopOpacity="0.07" />
-            <stop offset="100%" stopColor="#050b09" stopOpacity="0" />
-          </linearGradient>
+        .bmt-light-beams.is-lit {
+          opacity: 1;
+        }
 
-          {/* Realistic optical bloom (hot white core -> warm halo -> soft fog) */}
-          <radialGradient id="sl-bloom" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="10%" stopColor="#fffbe6" stopOpacity="0.88" />
-            <stop offset="26%" stopColor="#fff4cf" stopOpacity="0.34" />
-            <stop offset="55%" stopColor="#fff4cf" stopOpacity="0.09" />
-            <stop offset="100%" stopColor="#fff4cf" stopOpacity="0" />
-          </radialGradient>
+        /* Soft oval volumetric wash emanating from each lamp head across the grass */
+        .bmt-soft-shaft {
+          position: absolute;
+          width: 48%;
+          height: 76%;
+          top: 9%;
+          border-radius: 50%;
+          mix-blend-mode: screen;
+        }
 
-          {/* Slim tapered mast silhouette fading cleanly toward the dark ground */}
-          <linearGradient id="sl-mast" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#6f8076" stopOpacity="0.65" />
-            <stop offset="35%" stopColor="#2b3a32" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#0a120e" stopOpacity="0.08" />
-          </linearGradient>
+        .bmt-soft-shaft.left {
+          left: 2%;
+          transform-origin: 18% 8%;
+          transform: rotate(-30deg);
+          background: radial-gradient(
+            ellipse 52% 90% at 32% 6%,
+            rgba(255, 252, 236, 0.34) 0%,
+            rgba(255, 244, 207, 0.16) 28%,
+            rgba(200, 255, 77, 0.05) 56%,
+            transparent 78%
+          );
+        }
 
-          <filter id="sl-soft" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="16" />
-          </filter>
+        .bmt-soft-shaft.right {
+          right: 2%;
+          transform-origin: 82% 8%;
+          transform: rotate(30deg);
+          background: radial-gradient(
+            ellipse 52% 90% at 68% 6%,
+            rgba(255, 252, 236, 0.34) 0%,
+            rgba(255, 244, 207, 0.16) 28%,
+            rgba(200, 255, 77, 0.05) 56%,
+            transparent 78%
+          );
+        }
 
-          <filter id="sl-haze" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="24" />
-          </filter>
+        /* Warm center illumination pool across the pitch */
+        .bmt-center-pool {
+          position: absolute;
+          left: 50%;
+          top: 52%;
+          width: 68%;
+          height: 44%;
+          transform: translate(-50%, -50%);
+          border-radius: 50%;
+          background: radial-gradient(
+            ellipse at center,
+            rgba(255, 250, 226, 0.18) 0%,
+            rgba(200, 255, 77, 0.07) 44%,
+            transparent 74%
+          );
+          mix-blend-mode: screen;
+        }
+      `}</style>
 
-          <filter id="sl-flare" x="-100%" y="-100%" width="300%" height="300%">
-            <feGaussianBlur stdDeviation="2.5" result="coreBlur" />
-            <feMerge>
-              <feMergeNode in="coreBlur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
-        <g className="bmt-light-layer" style={{ mixBlendMode: "screen" }}>
-          {/* Wide soft atmospheric volumetric shafts converging over the pitch */}
-          <polygon
-            points="142,84 166,76 590,460 220,445"
-            fill="url(#sl-beam-left)"
-            filter="url(#sl-haze)"
-          />
-          <polygon
-            points="634,68 658,76 585,445 215,460"
-            fill="url(#sl-beam-right)"
-            filter="url(#sl-haze)"
-          />
-          <polygon
-            points="392,42 408,42 580,380 220,380"
-            fill="url(#sl-beam-far)"
-            filter="url(#sl-soft)"
-          />
-
-          {/* Subtle slim tapered floodlight masts rising into the night sky */}
-          <line
-            x1="152"
-            y1="82"
-            x2="132"
-            y2="345"
-            stroke="url(#sl-mast)"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <line
-            x1="648"
-            y1="74"
-            x2="668"
-            y2="345"
-            stroke="url(#sl-mast)"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-
-          {/* Left stadium masthead — dark thin fixture silhouette behind natural bloom */}
-          <g transform="translate(152 82) rotate(28)">
-            <rect x="-14" y="-4" width="28" height="8" rx="2" fill="#0d1411" opacity="0.85" />
-            <line x1="-10" y1="0" x2="10" y2="0" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" filter="url(#sl-flare)" />
-          </g>
-          {/* Wide photographic bloom & subtle horizontal lens streak (left) */}
-          <circle cx="152" cy="82" r="95" fill="url(#sl-bloom)" />
-          <ellipse cx="152" cy="82" rx="68" ry="2.2" fill="#fffdf2" opacity="0.32" filter="url(#sl-flare)" />
-          <circle cx="152" cy="82" r="6" fill="#ffffff" filter="url(#sl-flare)" />
-
-          {/* Right stadium masthead */}
-          <g transform="translate(648 74) rotate(-28)">
-            <rect x="-14" y="-4" width="28" height="8" rx="2" fill="#0d1411" opacity="0.85" />
-            <line x1="-10" y1="0" x2="10" y2="0" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" filter="url(#sl-flare)" />
-          </g>
-          {/* Wide photographic bloom & subtle horizontal lens streak (right) */}
-          <circle cx="648" cy="74" r="95" fill="url(#sl-bloom)" />
-          <ellipse cx="648" cy="74" rx="68" ry="2.2" fill="#fffdf2" opacity="0.32" filter="url(#sl-flare)" />
-          <circle cx="648" cy="74" r="6" fill="#ffffff" filter="url(#sl-flare)" />
-
-          {/* Distant soft back-gallery glow anchor */}
-          <circle cx="400" cy="40" r="56" fill="url(#sl-bloom)" opacity="0.45" />
-          <circle cx="400" cy="40" r="2.5" fill="#fffdf2" opacity="0.7" />
-        </g>
-      </svg>
+      <div className="bmt-soft-shaft left" />
+      <div className="bmt-soft-shaft right" />
+      <div className="bmt-center-pool" />
     </div>
   );
 }

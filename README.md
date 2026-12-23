@@ -11,7 +11,7 @@ Payment gateway callbacks (`/payments/success`, `/payments/fail`, `/payments/ipn
 ## Pages
 - `/` — Landing page (unchanged)
 - `/turfs` — Search, filter, sort, and paginated turf listing
-- `/turfs/[id]` — Turf details, date picker, hourly slot grid, booking + SSLCommerz payment start
+- `/turfs/[id]` — Turf details, date picker, hourly slot grid, booking + Stripe test checkout start
 - `/login` & `/register` — Auth pages supporting safe internal `?next=...` redirects
 - `/dashboard/player` — Player bookings, Pay Now, Cancel, payment status banner
 - `/dashboard/owner` — Owner stats, create/edit/delete turfs, approve/complete bookings

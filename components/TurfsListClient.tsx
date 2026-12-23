@@ -10,6 +10,15 @@ import { queryKeys } from "@/lib/queryKeys";
 import type { Pagination, Turf } from "@/lib/types";
 import { PitchDivider } from "@/components/PitchDivider";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const CHECKLIST_NOTES = [
   ["Floodlights", "Check LED brightness and evening backup in each turf description."],
@@ -134,23 +143,20 @@ export function TurfsListClient() {
           onSubmit={handleSearchSubmit}
           className="flex flex-col sm:flex-row gap-3"
         >
-          <input
+          <Input
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by turf name, area, or description..."
-            className="flex-1 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-3 text-sm text-[#eef5ef] placeholder:text-[#8da397]/60 focus:border-[#c8ff4d] focus:outline-none"
+            className="flex-1"
           />
-          <button
-            type="submit"
-            className="rounded-full bg-[#c8ff4d] px-7 py-3 text-sm font-bold text-[#0a1400] hover:brightness-95 transition cursor-pointer"
-          >
+          <Button type="submit" size="lg" className="h-11 px-7">
             Search
-          </button>
+          </Button>
         </form>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <input
+          <Input
             type="text"
             value={area}
             onChange={(e) => {
@@ -158,48 +164,56 @@ export function TurfsListClient() {
               setPage(1);
             }}
             placeholder="Area (e.g. Mirpur)"
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3.5 py-2.5 text-sm text-[#eef5ef] placeholder:text-[#8da397]/60 focus:border-[#c8ff4d] focus:outline-none"
           />
 
-          <select
-            value={size}
-            onChange={(e) => {
-              setSize(e.target.value);
+          <Select
+            value={size || "__all__"}
+            onValueChange={(value) => {
+              setSize(value === "__all__" ? "" : value);
               setPage(1);
             }}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3.5 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
           >
-            <option value="">All sizes</option>
-            <option value="5-a-side">5-a-side</option>
-            <option value="6-a-side">6-a-side</option>
-            <option value="7-a-side">7-a-side</option>
-            <option value="11-a-side">11-a-side</option>
-            <option value="5v5">5v5</option>
-            <option value="7v7">7v7</option>
-          </select>
+            <SelectTrigger aria-label="Filter by size">
+              <SelectValue placeholder="All sizes" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All sizes</SelectItem>
+              <SelectItem value="5-a-side">5-a-side</SelectItem>
+              <SelectItem value="6-a-side">6-a-side</SelectItem>
+              <SelectItem value="7-a-side">7-a-side</SelectItem>
+              <SelectItem value="11-a-side">11-a-side</SelectItem>
+              <SelectItem value="5v5">5v5</SelectItem>
+              <SelectItem value="7v7">7v7</SelectItem>
+            </SelectContent>
+          </Select>
 
-          <select
+          <Select
             value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
+            onValueChange={(value) => {
+              setSort(value);
               setPage(1);
             }}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3.5 py-2.5 text-sm text-[#eef5ef] focus:border-[#c8ff4d] focus:outline-none"
           >
-            <option value="newest">Newest first</option>
-            <option value="price_asc">Price: low to high</option>
-            <option value="price_desc">Price: high to low</option>
-            <option value="name_asc">Name: A to Z</option>
-            <option value="name_desc">Name: Z to A</option>
-          </select>
+            <SelectTrigger aria-label="Sort turfs">
+              <SelectValue placeholder="Sort by" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest first</SelectItem>
+              <SelectItem value="price_asc">Price: low to high</SelectItem>
+              <SelectItem value="price_desc">Price: high to low</SelectItem>
+              <SelectItem value="name_asc">Name: A to Z</SelectItem>
+              <SelectItem value="name_desc">Name: Z to A</SelectItem>
+            </SelectContent>
+          </Select>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={handleReset}
-            className="rounded-xl border border-[#1d2f27] bg-[#050b09] px-3.5 py-2.5 text-sm font-medium text-[#8da397] hover:border-[#c8ff4d] hover:text-[#eef5ef] transition cursor-pointer"
+            className="h-11 rounded-xl"
           >
             Clear filters
-          </button>
+          </Button>
         </div>
       </div>
 
