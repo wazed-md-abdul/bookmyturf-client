@@ -183,14 +183,8 @@ export default function Home() {
         onPointerMove={handleMove}
       >
         {/* ── Hero Banner (kept & polished) ── */}
-        <header className="wrap hero !py-12 sm:!py-16 lg:!py-20 !gap-12 lg:!gap-16 !min-h-[calc(100vh-72px)]">
+        <header className="wrap hero !py-0 !gap-12 lg:!gap-16 !min-h-[calc(100vh-72px)]">
           <div className="flex flex-col items-start gap-6 sm:gap-8">
-            <span
-              data-hero-reveal
-              className="rounded-full border border-[#c8ff4d]/35 bg-[#c8ff4d]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-[#c8ff4d]"
-            >
-              Match night under floodlights
-            </span>
             <h1 data-hero-reveal>
               Your hour.
               <br />

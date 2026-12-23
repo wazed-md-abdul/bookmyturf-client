@@ -12,115 +12,145 @@ function randomRange(min: number, max: number): number {
 }
 
 function pickNextTarget(from: Vec2): Vec2 {
-  const preferOppositeHalf = from.y < 50;
+  const goToBottom = from.y < 0.5;
   for (let i = 0; i < 12; i++) {
-    const x = randomRange(14, 86);
-    const y = preferOppositeHalf ? randomRange(62, 90) : randomRange(10, 38);
-    if (Math.hypot(x - from.x, y - from.y) >= 42) {
+    const x = randomRange(0.16, 0.84);
+    const y = goToBottom ? randomRange(0.64, 0.88) : randomRange(0.12, 0.36);
+    if (Math.hypot(x - from.x, y - from.y) >= 0.42) {
       return { x, y };
     }
   }
-  return {
-    x: randomRange(18, 82),
-    y: preferOppositeHalf ? 84 : 16,
-  };
+  return { x: randomRange(0.2, 0.8), y: goToBottom ? 0.82 : 0.18 };
 }
 
+/**
+ * Hero pitch flying football using:
+ * - dt-accumulated progress (clamped dt <= 0.05s) so it NEVER skips or teleports
+ * - pure translate3d() pixel transforms (no left/top layout thrashing)
+ * - safe capped Z height so perspective never clips the ball mid-flight
+ */
 export function HeroPitchBall() {
+  const layerRef = useRef<HTMLDivElement | null>(null);
   const ballRef = useRef<HTMLDivElement | null>(null);
   const spinRef = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
   const rippleRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const layer = layerRef.current;
     const ball = ballRef.current;
     const spin = spinRef.current;
     const shadow = shadowRef.current;
     const ripple = rippleRef.current;
-    if (!ball || !spin || !shadow || !ripple) return;
+    if (!layer || !ball || !spin || !shadow || !ripple) return;
 
-    let start: Vec2 = { x: 50, y: 12 };
+    let start: Vec2 = { x: 0.5, y: 0.14 };
     let end: Vec2 = pickNextTarget(start);
-    let durationMs = randomRange(950, 1450);
-    let peakHeight = randomRange(80, 180);
-    let kickStartTime = performance.now();
-    let rippleStartTime = kickStartTime;
+    let durationSec = randomRange(1.05, 1.55);
+    let peakHeight = randomRange(62, 108);
+    let progress = 0;
+    let rippleProgress = 1;
     let ripplePos: Vec2 = { ...start };
     let angle = 0;
-    let lastNow = kickStartTime;
+    let lastNow = performance.now();
     let rafId = 0;
 
-    // GPU-only animation loop: transform & opacity only (no filter: blur repaints)
+    // Cache layer dimensions (updated on resize) to avoid reading layout every frame
+    let width = layer.clientWidth || 360;
+    let height = layer.clientHeight || 540;
+    const updateSize = () => {
+      if (layer.clientWidth > 0 && layer.clientHeight > 0) {
+        width = layer.clientWidth;
+        height = layer.clientHeight;
+      }
+    };
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(layer);
+
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      // Clamp dt so tab switches / slow frames never teleport the ball
+      const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
       lastNow = now;
 
-      const elapsed = now - kickStartTime;
-      const t = Math.min(1, elapsed / durationMs);
+      progress += dt / durationSec;
 
-      const easedT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const x = start.x + (end.x - start.x) * easedT;
-      const y = start.y + (end.y - start.y) * easedT;
-
-      const arc = 4 * t * (1 - t);
-      const z = 14 + arc * peakHeight;
-      const scale = 0.92 + arc * 0.44;
-
-      angle = (angle + dt * 280) % 360;
-
-      ball.style.transform = `translate(-50%, -50%) translate3d(0, 0, ${z.toFixed(1)}px) rotateZ(calc(42deg - var(--tilt, 0deg))) rotateX(-56deg) scale(${scale.toFixed(3)})`;
-      ball.style.left = `${x.toFixed(2)}%`;
-      ball.style.top = `${y.toFixed(2)}%`;
-      spin.style.transform = `rotate(${angle.toFixed(1)}deg)`;
-
-      // Pre-softened radial gradient shadow: scale & opacity only (zero lag!)
-      shadow.style.left = `${x.toFixed(2)}%`;
-      shadow.style.top = `${y.toFixed(2)}%`;
-      shadow.style.transform = `translate(-50%, -50%) translateZ(2px) scale(${(0.9 + arc * 0.95).toFixed(3)})`;
-      shadow.style.opacity = (0.78 - arc * 0.5).toFixed(3);
-
-      const rippleAge = (now - rippleStartTime) / 620;
-      if (rippleAge < 1) {
-        ripple.style.left = `${ripplePos.x.toFixed(2)}%`;
-        ripple.style.top = `${ripplePos.y.toFixed(2)}%`;
-        ripple.style.transform = `translate(-50%, -50%) translateZ(2px) scale(${(0.28 + rippleAge * 1.55).toFixed(3)})`;
-        ripple.style.opacity = (0.85 * (1 - rippleAge)).toFixed(3);
-      } else {
-        ripple.style.opacity = "0";
-      }
-
-      if (t >= 1) {
+      if (progress >= 1) {
+        // Trigger landing ripple at exact end point and smoothly launch next kick
         ripplePos = { ...end };
-        rippleStartTime = now;
+        rippleProgress = 0;
         start = { ...end };
         end = pickNextTarget(start);
-        durationMs = randomRange(950, 1450);
-        peakHeight = randomRange(80, 180);
-        kickStartTime = now;
+        durationSec = randomRange(1.05, 1.55);
+        peakHeight = randomRange(62, 108);
+        progress = 0;
+      }
+
+      const t = progress;
+      // Smooth ease-in-out horizontal pass motion
+      const easedT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const nx = start.x + (end.x - start.x) * easedT;
+      const ny = start.y + (end.y - start.y) * easedT;
+
+      const px = nx * width;
+      const py = ny * height;
+
+      // Parabolic air arc (0 at kickoff & landing, 1 at peak)
+      const arc = 4 * t * (1 - t);
+      const z = 12 + arc * peakHeight;
+      const scale = 0.9 + arc * 0.36;
+
+      angle = (angle + dt * 290) % 360;
+
+      // Pure translate3d — GPU accelerated, zero teleport, zero camera clipping
+      ball.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, ${z.toFixed(1)}px) translate(-50%, -50%) rotateZ(42deg) rotateX(-56deg) scale(${scale.toFixed(3)})`;
+      spin.style.transform = `rotate(${angle.toFixed(1)}deg)`;
+
+      // Ground shadow locked straight beneath the ball on the turf
+      shadow.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 2px) translate(-50%, -50%) scale(${(0.86 + arc * 0.78).toFixed(3)})`;
+      shadow.style.opacity = (0.78 - arc * 0.48).toFixed(3);
+
+      // Subtle landing ring expanding & fading smoothly
+      if (rippleProgress < 1) {
+        rippleProgress = Math.min(1, rippleProgress + dt / 0.6);
+        const rx = ripplePos.x * width;
+        const ry = ripplePos.y * height;
+        ripple.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 2px) translate(-50%, -50%) scale(${(0.28 + rippleProgress * 1.45).toFixed(3)})`;
+        ripple.style.opacity = (0.85 * (1 - rippleProgress)).toFixed(3);
+      } else {
+        ripple.style.opacity = "0";
       }
 
       rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
   }, []);
 
   return (
-    <>
+    <div
+      ref={layerRef}
+      className="pointer-events-none absolute inset-0"
+      style={{ transformStyle: "preserve-3d" }}
+      aria-hidden="true"
+    >
       <style>{`
-        .bmt-hero-ball-wrap {
+        .bmt-hero-ball-pos {
           position: absolute;
-          left: 50%;
-          top: 12%;
+          left: 0;
+          top: 0;
           width: 32px;
           height: 32px;
           border-radius: 9999px;
-          pointer-events: none;
-          will-change: transform, left, top;
+          backface-visibility: visible;
+          will-change: transform;
+          transform-style: preserve-3d;
           box-shadow:
             0 0 12px rgba(255, 255, 255, 0.95),
-            0 0 28px rgba(255, 255, 255, 0.55);
+            0 0 26px rgba(255, 255, 255, 0.5);
         }
 
         .bmt-hero-ball-spin {
@@ -129,52 +159,49 @@ export function HeroPitchBall() {
           will-change: transform;
         }
 
-        /* Pre-blurred radial gradient shadow — zero per-frame CSS blur() cost */
-        .bmt-ball-shadow-opt {
+        .bmt-hero-shadow {
           position: absolute;
-          left: 50%;
-          top: 12%;
+          left: 0;
+          top: 0;
           width: 34px;
           height: 34px;
           border-radius: 9999px;
           background: radial-gradient(
             circle,
             rgba(2, 8, 5, 0.85) 0%,
-            rgba(2, 8, 5, 0.42) 38%,
+            rgba(2, 8, 5, 0.4) 40%,
             rgba(2, 8, 5, 0) 72%
           );
-          pointer-events: none;
-          will-change: transform, opacity, left, top;
+          will-change: transform, opacity;
         }
 
-        .bmt-kick-ripple-opt {
+        .bmt-hero-ripple {
           position: absolute;
-          left: 50%;
-          top: 12%;
+          left: 0;
+          top: 0;
           width: 44px;
           height: 44px;
           border-radius: 9999px;
           border: 2px solid #ffffff;
-          pointer-events: none;
           opacity: 0;
-          will-change: transform, opacity, left, top;
+          will-change: transform, opacity;
         }
       `}</style>
 
-      {/* Landing ripple only — no direction line */}
-      <div ref={rippleRef} className="bmt-kick-ripple-opt" aria-hidden="true" />
+      {/* Landing ripple */}
+      <div ref={rippleRef} className="bmt-hero-ripple" />
 
-      {/* Ground shadow directly beneath the flying ball */}
-      <div ref={shadowRef} className="bmt-ball-shadow-opt" aria-hidden="true" />
+      {/* Ground shadow directly under the flying ball */}
+      <div ref={shadowRef} className="bmt-hero-shadow" />
 
-      {/* Bright highlighted pure-white football with crisp black stripes/panels */}
-      <div ref={ballRef} className="bmt-hero-ball-wrap" aria-hidden="true">
+      {/* Bright highlighted pure-white football with crisp black panels */}
+      <div ref={ballRef} className="bmt-hero-ball-pos">
         <div ref={spinRef} className="bmt-hero-ball-spin">
           <svg viewBox="0 0 40 40" className="h-full w-full">
             <defs>
               <radialGradient id="hp-white" cx="35%" cy="30%" r="72%">
                 <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="68%" stopColor="#ffffff" />
+                <stop offset="70%" stopColor="#ffffff" />
                 <stop offset="92%" stopColor="#e8efeb" />
                 <stop offset="100%" stopColor="#c7d3cc" />
               </radialGradient>
@@ -186,7 +213,6 @@ export function HeroPitchBall() {
             <circle cx="20" cy="20" r="19" fill="url(#hp-white)" />
 
             <g clipPath="url(#hp-clip)">
-              {/* Crisp black classic football seams & panels */}
               <g stroke="#08110c" strokeWidth="1.5" strokeLinecap="round">
                 <line x1="20" y1="13" x2="20" y2="2" />
                 <line x1="26.6" y1="18" x2="37" y2="14.5" />
@@ -205,7 +231,6 @@ export function HeroPitchBall() {
               <polygon points="8.5,31.5 5,34.5 11,39 14,36 12,32.5" fill="#07100b" />
             </g>
 
-            {/* Bright top highlight */}
             <ellipse
               cx="14"
               cy="11"
@@ -218,6 +243,6 @@ export function HeroPitchBall() {
           </svg>
         </div>
       </div>
-    </>
+    </div>
   );
 }
