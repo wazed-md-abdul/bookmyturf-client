@@ -16,6 +16,10 @@ import type {
   User,
 } from "@/lib/types";
 import { DashboardShell } from "@/components/DashboardShell";
+import {
+  PaginationControls,
+  useClientPagination,
+} from "@/components/PaginationControls";
 import { RequestMessagesDialog } from "@/components/RequestMessagesDialog";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
@@ -44,6 +48,11 @@ export function AdminDashboardClient() {
 
   const [roleFilter, setRoleFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [activeSection, setActiveSection] = useState<string>("stats");
+  const [requestsPage, setRequestsPage] = useState(1);
+  const [featuredPage, setFeaturedPage] = useState(1);
+  const [usersPage, setUsersPage] = useState(1);
+  const [paymentsPage, setPaymentsPage] = useState(1);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -51,6 +60,23 @@ export function AdminDashboardClient() {
   const [flagTarget, setFlagTarget] = useState<User | null>(null);
   const [flagReason, setFlagReason] = useState("");
   const [chatRequest, setChatRequest] = useState<FeatureRequest | null>(null);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      const map: Record<string, string> = {
+        "admin-stats": "stats",
+        "admin-requests": "requests",
+        "admin-featured": "featured",
+        "admin-users": "users",
+        "admin-payments": "payments",
+      };
+      if (map[hash]) setActiveSection(map[hash]);
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
@@ -205,6 +231,18 @@ export function AdminDashboardClient() {
     },
   });
 
+  const stats = statsQuery.data?.stats ?? null;
+  const users = usersQuery.data?.users ?? [];
+  const payments = paymentsQuery.data?.payments ?? [];
+  const allTurfs = adminTurfsQuery.data?.turfs ?? [];
+  const featureRequests = requestsQuery.data?.requests ?? [];
+
+  const pagedRequests = useClientPagination(featureRequests, requestsPage, 6);
+  const pagedFeatured = useClientPagination(allTurfs, featuredPage, 9);
+  const pagedUsers = useClientPagination(users, usersPage, 8);
+  const pagedPayments = useClientPagination(payments, paymentsPage, 8);
+  const showAll = activeSection === "stats";
+
   if (meQuery.isLoading || (isAdmin && (statsQuery.isLoading || paymentsQuery.isLoading))) {
     return <LoadingState message="Loading admin dashboard..." />;
   }
@@ -260,12 +298,6 @@ export function AdminDashboardClient() {
     );
   }
 
-  const stats = statsQuery.data?.stats ?? null;
-  const users = usersQuery.data?.users ?? [];
-  const payments = paymentsQuery.data?.payments ?? [];
-  const allTurfs = adminTurfsQuery.data?.turfs ?? [];
-  const featureRequests = requestsQuery.data?.requests ?? [];
-
   return (
     <DashboardShell
       role="admin"
@@ -274,10 +306,11 @@ export function AdminDashboardClient() {
       title="Admin"
       accent="Control"
       subtitle="Manage user roles, flags, featured listings, owner requests, and payments."
-      activeId="stats"
+      activeId={activeSection}
+      onSelectItem={setActiveSection}
     >
       {/* Scoreboard Stats */}
-      {stats && (
+      {showAll && stats && (
         <section id="admin-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <ScoreboardStat
             label="Users"
@@ -319,6 +352,7 @@ export function AdminDashboardClient() {
       )}
 
       {/* Feature Requests from Owners */}
+      {(showAll || activeSection === "requests") && (
       <section id="admin-requests" className="space-y-4">
         <div>
           <h2
@@ -342,7 +376,7 @@ export function AdminDashboardClient() {
           />
         ) : (
           <div className="space-y-3">
-            {featureRequests.map((req) => (
+            {pagedRequests.pageItems.map((req) => (
               <div
                 key={req.id}
                 className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
@@ -423,11 +457,21 @@ export function AdminDashboardClient() {
                 </div>
               </div>
             ))}
+            <PaginationControls
+              page={pagedRequests.safePage}
+              totalPages={pagedRequests.totalPages}
+              total={pagedRequests.total}
+              startIndex={pagedRequests.startIndex}
+              endIndex={pagedRequests.endIndex}
+              onPageChange={setRequestsPage}
+            />
           </div>
         )}
       </section>
+      )}
 
       {/* Manual Homepage Featured Control */}
+      {(showAll || activeSection === "featured") && (
       <section id="admin-featured" className="space-y-4">
         <div>
           <h2
@@ -450,8 +494,9 @@ export function AdminDashboardClient() {
             description="Once owners add turfs, you can pick which ones to feature here."
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {allTurfs.map((turf) => (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {pagedFeatured.pageItems.map((turf) => (
               <div
                 key={turf.id}
                 className={`rounded-2xl border p-4 flex flex-col gap-3 ${
@@ -491,12 +536,23 @@ export function AdminDashboardClient() {
                   {turf.is_featured ? "Remove from Home" : "Feature on Home"}
                 </Button>
               </div>
-            ))}
+              ))}
+            </div>
+            <PaginationControls
+              page={pagedFeatured.safePage}
+              totalPages={pagedFeatured.totalPages}
+              total={pagedFeatured.total}
+              startIndex={pagedFeatured.startIndex}
+              endIndex={pagedFeatured.endIndex}
+              onPageChange={setFeaturedPage}
+            />
           </div>
         )}
       </section>
+      )}
 
       {/* Users Table */}
+      {(showAll || activeSection === "users") && (
       <section id="admin-users" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2
@@ -509,15 +565,19 @@ export function AdminDashboardClient() {
             <Input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setUsersPage(1);
+              }}
               placeholder="Search name or email..."
               className="h-10 w-56"
             />
             <Select
               value={roleFilter || "__all__"}
-              onValueChange={(value) =>
-                setRoleFilter(value === "__all__" ? "" : value)
-              }
+              onValueChange={(value) => {
+                setRoleFilter(value === "__all__" ? "" : value);
+                setUsersPage(1);
+              }}
             >
               <SelectTrigger aria-label="Filter by role" className="h-10 w-36">
                 <SelectValue placeholder="All roles" />
@@ -540,18 +600,19 @@ export function AdminDashboardClient() {
             description="Try a different search or role filter."
           />
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
-            <table className="w-full text-left text-sm min-w-[780px]">
-              <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
-                <tr>
-                  <th className="p-4 whitespace-nowrap">User</th>
-                  <th className="p-4 whitespace-nowrap">Role</th>
-                  <th className="p-4 whitespace-nowrap">Status</th>
-                  <th className="p-4 text-right whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1d2f27]/70">
-                {users.map((u) => {
+          <div className="space-y-4">
+            <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
+              <table className="w-full text-left text-sm min-w-[780px]">
+                <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
+                  <tr>
+                    <th className="p-4 whitespace-nowrap">User</th>
+                    <th className="p-4 whitespace-nowrap">Role</th>
+                    <th className="p-4 whitespace-nowrap">Status</th>
+                    <th className="p-4 text-right whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1d2f27]/70">
+                  {pagedUsers.pageItems.map((u) => {
                   const isSelf = me?.id === u.id;
                   const isBusy = busyId === u.id;
                   return (
@@ -686,13 +747,24 @@ export function AdminDashboardClient() {
                     </tr>
                   );
                 })}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
+            <PaginationControls
+              page={pagedUsers.safePage}
+              totalPages={pagedUsers.totalPages}
+              total={pagedUsers.total}
+              startIndex={pagedUsers.startIndex}
+              endIndex={pagedUsers.endIndex}
+              onPageChange={setUsersPage}
+            />
           </div>
         )}
       </section>
+      )}
 
       {/* Payments Ledger */}
+      {(showAll || activeSection === "payments") && (
       <section id="admin-payments" className="space-y-4">
         <h2
           className="text-2xl uppercase text-[#eef5ef]"
@@ -707,21 +779,22 @@ export function AdminDashboardClient() {
             description="Online payments will appear here once players start paying."
           />
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
-            <table className="w-full text-left text-sm min-w-[820px]">
-              <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
-                <tr>
-                  <th className="p-4 whitespace-nowrap">Tran ID</th>
-                  <th className="p-4 whitespace-nowrap">Player</th>
-                  <th className="p-4 whitespace-nowrap">Turf & Slot</th>
-                  <th className="p-4 whitespace-nowrap">Amount</th>
-                  <th className="p-4 whitespace-nowrap">Payment</th>
-                  <th className="p-4 whitespace-nowrap">Booking</th>
-                  <th className="p-4 text-right whitespace-nowrap">Invoice</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1d2f27]/70">
-                {payments.map((p) => (
+          <div className="space-y-4">
+            <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
+              <table className="w-full text-left text-sm min-w-[820px]">
+                <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
+                  <tr>
+                    <th className="p-4 whitespace-nowrap">Tran ID</th>
+                    <th className="p-4 whitespace-nowrap">Player</th>
+                    <th className="p-4 whitespace-nowrap">Turf & Slot</th>
+                    <th className="p-4 whitespace-nowrap">Amount</th>
+                    <th className="p-4 whitespace-nowrap">Payment</th>
+                    <th className="p-4 whitespace-nowrap">Booking</th>
+                    <th className="p-4 text-right whitespace-nowrap">Invoice</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1d2f27]/70">
+                  {pagedPayments.pageItems.map((p) => (
                   <tr key={p.id} className="hover:bg-[#10201a]/40 transition-colors">
                     <td
                       className="p-4 font-mono text-xs text-[#eef5ef] max-w-[190px] truncate"
@@ -756,12 +829,22 @@ export function AdminDashboardClient() {
                       )}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <PaginationControls
+              page={pagedPayments.safePage}
+              totalPages={pagedPayments.totalPages}
+              total={pagedPayments.total}
+              startIndex={pagedPayments.startIndex}
+              endIndex={pagedPayments.endIndex}
+              onPageChange={setPaymentsPage}
+            />
           </div>
         )}
       </section>
+      )}
 
       {/* Flag User Dialog */}
       <Dialog

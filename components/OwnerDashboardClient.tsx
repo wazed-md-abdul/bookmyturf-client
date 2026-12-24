@@ -16,6 +16,10 @@ import type {
   User,
 } from "@/lib/types";
 import { DashboardShell } from "@/components/DashboardShell";
+import {
+  PaginationControls,
+  useClientPagination,
+} from "@/components/PaginationControls";
 import { RequestMessagesDialog } from "@/components/RequestMessagesDialog";
 import { TurfImageManager } from "@/components/TurfImageManager";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
@@ -111,9 +115,30 @@ export function OwnerDashboardClient() {
   const queryClient = useQueryClient();
 
   const [statusFilter, setStatusFilter] = useState("");
+  const [activeSection, setActiveSection] = useState<string>("stats");
+  const [turfsPage, setTurfsPage] = useState(1);
+  const [bookingsPage, setBookingsPage] = useState(1);
+  const [requestsPage, setRequestsPage] = useState(1);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      const map: Record<string, string> = {
+        "owner-stats": "stats",
+        "owner-form": "form",
+        "owner-turfs": "turfs",
+        "owner-bookings": "bookings",
+        "owner-featured": "featured",
+      };
+      if (map[hash]) setActiveSection(map[hash]);
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -335,7 +360,9 @@ export function OwnerDashboardClient() {
     });
     setActionError(null);
     setActionMessage(null);
-    document.getElementById("owner-form")?.scrollIntoView({ behavior: "smooth" });
+    setActiveSection("form");
+    window.history.replaceState(null, "", "#owner-form");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function resetForm() {
@@ -500,6 +527,16 @@ export function OwnerDashboardClient() {
     });
   }
 
+  const stats = statsQuery.data?.stats ?? null;
+  const turfs = turfsQuery.data?.turfs ?? [];
+  const bookings = bookingsQuery.data?.bookings ?? [];
+  const featureRequests = requestsQuery.data?.requests ?? [];
+
+  const pagedTurfs = useClientPagination(turfs, turfsPage, 6);
+  const pagedBookings = useClientPagination(bookings, bookingsPage, 8);
+  const pagedRequests = useClientPagination(featureRequests, requestsPage, 5);
+  const showAll = activeSection === "stats";
+
   if (meQuery.isLoading || (isOwner && (statsQuery.isLoading || turfsQuery.isLoading))) {
     return <LoadingState message="Loading owner dashboard..." />;
   }
@@ -555,11 +592,6 @@ export function OwnerDashboardClient() {
     );
   }
 
-  const stats = statsQuery.data?.stats ?? null;
-  const turfs = turfsQuery.data?.turfs ?? [];
-  const bookings = bookingsQuery.data?.bookings ?? [];
-  const featureRequests = requestsQuery.data?.requests ?? [];
-
   return (
     <DashboardShell
       role="owner"
@@ -568,7 +600,8 @@ export function OwnerDashboardClient() {
       title="Owner"
       accent="Dashboard"
       subtitle="Manage your football grounds, approve paid bookings, and track revenue."
-      activeId="stats"
+      activeId={activeSection}
+      onSelectItem={setActiveSection}
     >
       {user?.is_flagged && (
         <div className="rounded-2xl border border-amber-400/45 bg-amber-500/10 px-5 py-4 text-sm text-amber-100">
@@ -583,7 +616,7 @@ export function OwnerDashboardClient() {
         </div>
       )}
       {/* Scoreboard Stats */}
-      {stats && (
+      {showAll && stats && (
         <section id="owner-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <ScoreboardStat label="My Turfs" value={stats.totalTurfs} tone="chalk" />
           <ScoreboardStat label="Needs Approval" value={stats.pendingApprovals} tone="lime" />
@@ -604,6 +637,7 @@ export function OwnerDashboardClient() {
       )}
 
       {/* Add / Edit Turf Form */}
+      {(showAll || activeSection === "form") && (
       <section
         id="owner-form"
         className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7"
@@ -937,8 +971,10 @@ export function OwnerDashboardClient() {
           </div>
         </form>
       </section>
+      )}
 
       {/* Owner Turfs List */}
+      {(showAll || activeSection === "turfs") && (
       <section id="owner-turfs" className="space-y-4">
         <h2
           className="text-2xl uppercase text-[#eef5ef]"
@@ -953,8 +989,9 @@ export function OwnerDashboardClient() {
             description="Use the form above to add your first football pitch."
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {turfs.map((turf) => (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {pagedTurfs.pageItems.map((turf) => (
               <div
                 key={turf.id}
                 className="rounded-2xl border border-[#1d2f27] bg-[#0c1713] p-5 flex flex-col gap-3"
@@ -1012,12 +1049,23 @@ export function OwnerDashboardClient() {
                   </Button>
                 </div>
               </div>
-            ))}
+              ))}
+            </div>
+            <PaginationControls
+              page={pagedTurfs.safePage}
+              totalPages={pagedTurfs.totalPages}
+              total={pagedTurfs.total}
+              startIndex={pagedTurfs.startIndex}
+              endIndex={pagedTurfs.endIndex}
+              onPageChange={setTurfsPage}
+            />
           </div>
         )}
       </section>
+      )}
 
       {/* Incoming Bookings Table */}
+      {(showAll || activeSection === "bookings") && (
       <section id="owner-bookings" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2
@@ -1028,9 +1076,10 @@ export function OwnerDashboardClient() {
           </h2>
           <Select
             value={statusFilter || "__all__"}
-            onValueChange={(value) =>
-              setStatusFilter(value === "__all__" ? "" : value)
-            }
+            onValueChange={(value) => {
+              setStatusFilter(value === "__all__" ? "" : value);
+              setBookingsPage(1);
+            }}
           >
             <SelectTrigger aria-label="Filter bookings by status" className="h-10 w-44">
               <SelectValue placeholder="All statuses" />
@@ -1054,20 +1103,21 @@ export function OwnerDashboardClient() {
             description="Paid player bookings will appear here for your approval."
           />
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
-            <table className="w-full text-left text-sm min-w-[780px]">
-              <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
-                <tr>
-                  <th className="p-4 whitespace-nowrap">Turf</th>
-                  <th className="p-4 whitespace-nowrap">Player</th>
-                  <th className="p-4 whitespace-nowrap">Slot</th>
-                  <th className="p-4 whitespace-nowrap">Amount</th>
-                  <th className="p-4 whitespace-nowrap">Status</th>
-                  <th className="p-4 text-right whitespace-nowrap">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1d2f27]/70">
-                {bookings.map((b) => (
+          <div className="space-y-4">
+            <div className="overflow-x-auto rounded-2xl border border-[#1d2f27] bg-[#0c1713]">
+              <table className="w-full text-left text-sm min-w-[780px]">
+                <thead className="border-b border-[#1d2f27] text-[11px] font-bold uppercase tracking-wider text-[#8da397]">
+                  <tr>
+                    <th className="p-4 whitespace-nowrap">Turf</th>
+                    <th className="p-4 whitespace-nowrap">Player</th>
+                    <th className="p-4 whitespace-nowrap">Slot</th>
+                    <th className="p-4 whitespace-nowrap">Amount</th>
+                    <th className="p-4 whitespace-nowrap">Status</th>
+                    <th className="p-4 text-right whitespace-nowrap">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1d2f27]/70">
+                  {pagedBookings.pageItems.map((b) => (
                   <tr key={b.id} className="hover:bg-[#10201a]/40 transition-colors">
                     <td className="p-4 font-semibold text-[#eef5ef] whitespace-nowrap">
                       {b.turf_name}
@@ -1128,14 +1178,25 @@ export function OwnerDashboardClient() {
                       </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <PaginationControls
+              page={pagedBookings.safePage}
+              totalPages={pagedBookings.totalPages}
+              total={pagedBookings.total}
+              startIndex={pagedBookings.startIndex}
+              endIndex={pagedBookings.endIndex}
+              onPageChange={setBookingsPage}
+            />
           </div>
         )}
       </section>
+      )}
 
       {/* Request Featured Spot + Admin Messaging */}
+      {(showAll || activeSection === "featured") && (
       <section
         id="owner-featured"
         className="rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 sm:p-7 space-y-6"
@@ -1235,7 +1296,7 @@ export function OwnerDashboardClient() {
           />
         ) : (
           <div className="space-y-3">
-            {featureRequests.map((req) => (
+            {pagedRequests.pageItems.map((req) => (
               <div
                 key={req.id}
                 className="rounded-2xl border border-[#1d2f27] bg-[#050b09] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -1292,9 +1353,18 @@ export function OwnerDashboardClient() {
                 </div>
               </div>
             ))}
+            <PaginationControls
+              page={pagedRequests.safePage}
+              totalPages={pagedRequests.totalPages}
+              total={pagedRequests.total}
+              startIndex={pagedRequests.startIndex}
+              endIndex={pagedRequests.endIndex}
+              onPageChange={setRequestsPage}
+            />
           </div>
         )}
       </section>
+      )}
 
       {/* Turf Multi-Image Cloudinary Gallery Manager */}
       <TurfImageManager

@@ -10,6 +10,10 @@ import { queryKeys } from "@/lib/queryKeys";
 import type { Booking, User } from "@/lib/types";
 import { DashboardShell } from "@/components/DashboardShell";
 import { MatchTicketCard } from "@/components/MatchTicketCard";
+import {
+  PaginationControls,
+  useClientPagination,
+} from "@/components/PaginationControls";
 import { ScoreboardStat } from "@/components/ScoreboardStat";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -33,6 +37,19 @@ export function PlayerDashboardClient() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
+  const [activeSection, setActiveSection] = useState<string>("stats");
+  const [bookingsPage, setBookingsPage] = useState(1);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (hash === "player-tickets") setActiveSection("bookings");
+      else if (hash === "player-stats") setActiveSection("stats");
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
 
   const meQuery = useQuery({
     queryKey: queryKeys.auth.me,
@@ -103,6 +120,9 @@ export function PlayerDashboardClient() {
     },
   });
 
+  const bookings = bookingsQuery.data?.bookings ?? [];
+  const pagedBookings = useClientPagination(bookings, bookingsPage, 5);
+
   if (meQuery.isLoading || (user && bookingsQuery.isLoading)) {
     return <LoadingState message="Loading your dashboard..." />;
   }
@@ -136,7 +156,6 @@ export function PlayerDashboardClient() {
     );
   }
 
-  const bookings = bookingsQuery.data?.bookings ?? [];
   const activeCount = bookings.filter((b) =>
     ["Pending", "Paid", "Approved"].includes(b.status)
   ).length;
@@ -144,6 +163,7 @@ export function PlayerDashboardClient() {
   const totalSpent = bookings
     .filter((b) => ["Paid", "Approved", "Completed"].includes(b.status))
     .reduce((sum, b) => sum + b.amount, 0);
+  const showAll = activeSection === "stats";
 
   return (
     <DashboardShell
@@ -153,7 +173,8 @@ export function PlayerDashboardClient() {
       title="Player"
       accent="Dashboard"
       subtitle="See all your upcoming games, past matches, and payments."
-      activeId="stats"
+      activeId={activeSection}
+      onSelectItem={setActiveSection}
       action={
         <Link
           href="/turfs"
@@ -197,17 +218,19 @@ export function PlayerDashboardClient() {
       )}
 
       {/* Scoreboard Stats */}
-      <section id="player-stats" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <ScoreboardStat label="Total Bookings" value={bookings.length} tone="chalk" />
-        <ScoreboardStat label="Active / Upcoming" value={activeCount} tone="lime" />
-        <ScoreboardStat
-          label="Total Paid"
-          value={totalSpent}
-          prefix="৳"
-          sublabel={`${completedCount} matches completed`}
-          tone="flood"
-        />
-      </section>
+      {showAll && (
+        <section id="player-stats" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <ScoreboardStat label="Total Bookings" value={bookings.length} tone="chalk" />
+          <ScoreboardStat label="Active / Upcoming" value={activeCount} tone="lime" />
+          <ScoreboardStat
+            label="Total Paid"
+            value={totalSpent}
+            prefix="৳"
+            sublabel={`${completedCount} matches completed`}
+            tone="flood"
+          />
+        </section>
+      )}
 
       {actionError && (
         <div className="rounded-xl border border-red-400/35 bg-[#120b0b] px-4 py-3 text-sm text-red-200">
@@ -216,6 +239,7 @@ export function PlayerDashboardClient() {
       )}
 
       {/* Match-ticket Bookings */}
+      {(showAll || activeSection === "bookings") && (
       <section id="player-tickets" className="space-y-4">
         <h2
           className="text-2xl uppercase text-[#eef5ef]"
@@ -239,7 +263,7 @@ export function PlayerDashboardClient() {
           />
         ) : (
           <div className="space-y-4">
-            {bookings.map((booking) => {
+            {pagedBookings.pageItems.map((booking) => {
               const canPay = booking.status === "Pending";
               const canCancel = ["Pending", "Paid", "Approved"].includes(booking.status);
               const isBusy = busyId === booking.id;
@@ -316,9 +340,18 @@ export function PlayerDashboardClient() {
                 </MatchTicketCard>
               );
             })}
+            <PaginationControls
+              page={pagedBookings.safePage}
+              totalPages={pagedBookings.totalPages}
+              total={pagedBookings.total}
+              startIndex={pagedBookings.startIndex}
+              endIndex={pagedBookings.endIndex}
+              onPageChange={setBookingsPage}
+            />
           </div>
         )}
       </section>
+      )}
 
       {/* Cancel Booking Confirmation Dialog (shadcn/ui) */}
       <Dialog

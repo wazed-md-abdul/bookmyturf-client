@@ -55,6 +55,7 @@ export function DashboardShell({
   subtitle,
   items,
   activeId,
+  onSelectItem,
   action,
   children,
 }: {
@@ -66,6 +67,7 @@ export function DashboardShell({
   subtitle: string;
   items?: TeamSheetItem[];
   activeId?: string;
+  onSelectItem?: (itemId: string) => void;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -74,8 +76,12 @@ export function DashboardShell({
     activeId ?? navItems[0]?.id ?? ""
   );
 
-  // Sync active sidebar highlight from URL hash, clicks, and scroll position
+  // When controlled by a dashboard tab switcher, mirror activeId directly
+  const effectiveActiveId = onSelectItem && activeId ? activeId : liveActiveId;
+
+  // Sync active sidebar highlight from URL hash (and scroll only in uncontrolled mode)
   useEffect(() => {
+    if (onSelectItem) return;
     if (activeId === "profile") {
       setLiveActiveId("profile");
       return;
@@ -100,38 +106,10 @@ export function DashboardShell({
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
 
-    const sections = hashItems
-      .map((item) => ({
-        id: item.id,
-        el: document.getElementById(item.sectionId),
-      }))
-      .filter((x): x is { id: string; el: HTMLElement } => Boolean(x.el));
-
-    let observer: IntersectionObserver | null = null;
-    if (sections.length > 0 && "IntersectionObserver" in window) {
-      observer = new IntersectionObserver(
-        (entries) => {
-          const visible = entries
-            .filter((entry) => entry.isIntersecting)
-            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-          const topEntry = visible[0];
-          if (!topEntry) return;
-          const match = sections.find((s) => s.el === topEntry.target);
-          if (match) setLiveActiveId(match.id);
-        },
-        {
-          rootMargin: "-18% 0px -55% 0px",
-          threshold: 0,
-        }
-      );
-      for (const s of sections) observer.observe(s.el);
-    }
-
     return () => {
       window.removeEventListener("hashchange", syncFromHash);
-      observer?.disconnect();
     };
-  }, [activeId, role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeId, onSelectItem, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const initials = (userName || "U")
     .trim()
@@ -143,7 +121,7 @@ export function DashboardShell({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6 lg:gap-8 page-enter">
       {/* Team-sheet sidebar */}
-      <aside className="lg:sticky lg:top-[96px] self-start rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 space-y-5">
+      <aside className="lg:sticky lg:top-[116px] self-start rounded-3xl border border-[#1d2f27] bg-[#0c1713] p-5 space-y-5">
         <div className="border-b border-dashed border-[#1d2f27] pb-4 flex items-center gap-3">
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -169,10 +147,35 @@ export function DashboardShell({
 
         <nav aria-label="Dashboard sections" className="flex lg:flex-col gap-2 overflow-x-auto pb-1 lg:pb-0">
           {navItems.map((item) => {
-            const isActive = item.id === liveActiveId;
+            const isActive = item.id === effectiveActiveId;
             const cls = isActive
-              ? "shrink-0 rounded-xl border border-[#c8ff4d] bg-[#c8ff4d] px-4 py-2.5 text-sm font-bold text-[#081200] transition-colors"
-              : "shrink-0 rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm font-medium text-[#c3d3ca] hover:border-[#c8ff4d] hover:text-[#c8ff4d] transition-colors";
+              ? "shrink-0 text-left rounded-xl border border-[#c8ff4d] bg-[#c8ff4d] px-4 py-2.5 text-sm font-bold text-[#081200] transition-colors cursor-pointer"
+              : "shrink-0 text-left rounded-xl border border-[#1d2f27] bg-[#050b09] px-4 py-2.5 text-sm font-medium text-[#c3d3ca] hover:border-[#c8ff4d] hover:text-[#c8ff4d] transition-colors cursor-pointer";
+
+            const isRouteOnly = item.href === "/profile" || !item.href.includes("#");
+
+            if (onSelectItem && !isRouteOnly) {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => {
+                    onSelectItem(item.id);
+                    const hashIdx = item.href.indexOf("#");
+                    if (hashIdx >= 0) {
+                      const nextHash = item.href.slice(hashIdx);
+                      window.history.replaceState(null, "", nextHash);
+                    }
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className={cls}
+                >
+                  {item.label}
+                </button>
+              );
+            }
+
             return item.href.startsWith("/") ? (
               <Link
                 key={item.id}
